@@ -3,8 +3,10 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import config from '../../astro.config.mjs';
-import { POSTS_DIRECTORY } from '../../src/config/content.js';
-import { createPostStore, fail } from './posts.js';
+import { PAGES_DIRECTORY, POSTS_DIRECTORY } from '../../src/config/content.js';
+import { fail } from './markdown-files.js';
+import { createPageStore } from './pages.js';
+import { createPostStore } from './posts.js';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 const images = '/Blog/assets/images/';
@@ -63,8 +65,9 @@ function serveImage(response, pathname) {
   serveFile(response, real, type);
 }
 
-export async function startEditor({ port = 4318, postsDirectory = path.join(project, POSTS_DIRECTORY), trashDirectory } = {}) {
+export async function startEditor({ port = 4318, postsDirectory = path.join(project, POSTS_DIRECTORY), pagesDirectory = path.join(project, PAGES_DIRECTORY), trashDirectory } = {}) {
   const store = createPostStore(postsDirectory, trashDirectory);
+  const pages = createPageStore(pagesDirectory);
   const markdown = config.markdown;
   const renderer = await markdown.processor.createRenderer(markdown);
   const server = http.createServer(async (request, response) => {
@@ -77,17 +80,19 @@ export async function startEditor({ port = 4318, postsDirectory = path.join(proj
       if (request.headers.host !== host) fail(403, '请使用本地编辑器地址。');
       const url = new URL(request.url, origin);
       if (request.method === 'GET') {
-        if (url.pathname === '/api/posts') return send(response, 200, { ...store.list(), trash: store.listTrash() });
+        if (url.pathname === '/api/posts') return send(response, 200, { ...store.list(), ...pages.list(), trash: store.listTrash() });
         if (url.pathname === '/api/post') return send(response, 200, store.get(url.searchParams.get('file')));
+        if (url.pathname === '/api/page') return send(response, 200, pages.get(url.searchParams.get('file')));
         if (Object.hasOwn(files, url.pathname)) return serveFile(response, ...files[url.pathname]);
         if (url.pathname.startsWith(images)) return serveImage(response, url.pathname);
         if (/^\/fonts\/KaTeX_[\w-]+\.woff2?$/.test(url.pathname)) {
           return serveFile(response, path.join(katex, url.pathname), url.pathname.endsWith('2') ? 'font/woff2' : 'font/woff');
         }
       }
-      if (request.method === 'POST' && ['/api/post', '/api/preview', '/api/trash', '/api/restore'].includes(url.pathname)) {
+      if (request.method === 'POST' && ['/api/post', '/api/page', '/api/preview', '/api/trash', '/api/restore'].includes(url.pathname)) {
         const payload = await readJson(request, origin);
         if (url.pathname === '/api/post') return send(response, 200, store.save(payload));
+        if (url.pathname === '/api/page') return send(response, 200, pages.save(payload));
         if (url.pathname === '/api/trash') return send(response, 200, { trash: store.remove(payload) });
         if (url.pathname === '/api/restore') return send(response, 200, { post: store.restore(payload), trash: store.listTrash() });
         if (typeof payload.body !== 'string') fail(400, '正文格式无效。');

@@ -1,17 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash, randomUUID } from 'node:crypto';
-import { isMap, parseDocument, stringify } from 'yaml';
+import { randomUUID } from 'node:crypto';
+import { stringify } from 'yaml';
 import { blogDateLabel, canonicalPostPermalink, postPermalink, postPermalinkKey, postPermalinkPattern, postSlugPattern } from '../../src/config/site.js';
+import { fail, readMarkdownFile, updateMarkdown, writeMarkdownFile, yamlOptions } from './markdown-files.js';
 
 const defaultCategory = '随笔';
-const versionOf = text => createHash('sha256').update(text).digest('hex');
 const categoriesFrom = text => [...new Set(text.split(/[,，]/).map(value => value.trim()).filter(Boolean))];
-const yamlOptions = { lineWidth: 0, defaultStringType: 'QUOTE_DOUBLE', defaultKeyType: 'PLAIN' };
-
-export function fail(status, message) {
-  throw Object.assign(new Error(message), { status });
-}
 
 function validateSlug(slug) {
   if (typeof slug !== 'string' || slug.length > 80 || !postSlugPattern.test(slug)) {
@@ -23,16 +18,8 @@ export function createPostStore(directory, trashDirectory = path.join(path.dirna
   const root = fs.realpathSync(directory);
 
   function read(file, folder = root) {
-    if (typeof file !== 'string' || !/^[^\\/:\r\n\0]+\.md$/i.test(file)) fail(400, '文章文件名无效。');
-    const target = path.join(folder, file);
-    if (!fs.lstatSync(target, { throwIfNoEntry: false })?.isFile()) fail(404, '找不到这篇文章。');
-    const text = fs.readFileSync(target, 'utf8');
-    const match = text.match(/^(\uFEFF?)---(\r?\n)([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)/);
-    if (!match) fail(422, '文章缺少有效的 YAML 元数据。');
-    const yaml = parseDocument(match[3]);
-    if (yaml.errors.length || !isMap(yaml.contents)) fail(422, '文章的 YAML 元数据无法读取。');
-    const values = yaml.toJS();
-    if (values.visibility != null && values.visibility !== 'public') fail(422, '这篇文章的可见性不是公开。');
+    const record = readMarkdownFile(folder, file, '文章');
+    const { data: values, version, body } = record;
     const dateValue = new Date(values.date);
     const date = Number.isNaN(dateValue.getTime()) ? '' : blogDateLabel(dateValue);
     const frontmatterSlug = String(values.slug ?? '');
@@ -47,9 +34,9 @@ export function createPostStore(directory, trashDirectory = path.join(path.dirna
     }
     const [, , routeDate, slug] = permalink.split('/');
     return {
-      text, match, yaml,
+      ...record,
       post: {
-        file, date, routeDate, slug, permalink, previousPermalinks: previousPermalinks.map(canonicalPostPermalink), version: versionOf(text),
+        file, date, routeDate, slug, permalink, previousPermalinks: previousPermalinks.map(canonicalPostPermalink), version,
         title: values.title || slug.replaceAll('-', ' '),
         categories: [categories].flat().join('，'),
         summary: values.summary || '',
@@ -58,7 +45,7 @@ export function createPostStore(directory, trashDirectory = path.join(path.dirna
         headerImage: values.header_image || '',
         headerPosition: values.header_position || '',
         showCover: values.show_cover === true,
-        body: match[4].replace(/^\r?\n/, '').replaceAll('\r\n', '\n'),
+        body,
       },
     };
   }
@@ -120,7 +107,7 @@ export function createPostStore(directory, trashDirectory = path.join(path.dirna
     let filename = file;
     let content;
     if (record) {
-      const { post, match, yaml } = record;
+      const { post, yaml } = record;
       const urlChanged = slug !== post.slug;
       if (urlChanged) {
         validateSlug(slug);
@@ -145,15 +132,10 @@ export function createPostStore(directory, trashDirectory = path.join(path.dirna
         else yaml.delete('cover');
       }
       if (showCover !== post.showCover) yaml.set('show_cover', showCover);
-      const ending = match[2];
       const metadataChanged = urlChanged || title !== post.title || input.categories !== post.categories || summary !== post.summary
         || coverChanged || showCover !== post.showCover;
       if (!metadataChanged && body === post.body) return post;
-      const header = metadataChanged
-        ? match[1] + '---' + ending + yaml.toString(yamlOptions).replaceAll('\n', ending) + '---' + ending
-        : record.text.slice(0, record.text.length - match[4].length);
-      const rawBody = body === post.body ? match[4] : ending + body.replace(/\r?\n/g, ending);
-      content = header + rawBody;
+      content = updateMarkdown(record, body, metadataChanged);
     } else {
       if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(400, '请选择有效的发布日期。');
       const parsedDate = new Date(date);
@@ -169,21 +151,11 @@ export function createPostStore(directory, trashDirectory = path.join(path.dirna
     }
 
     if (!record && !content.endsWith('\n')) content += '\n';
-    const target = path.join(root, filename);
-    const temporary = path.join(root, '.' + randomUUID() + '.tmp');
     try {
-      fs.writeFileSync(temporary, content, { flag: 'wx' });
-      if (record) {
-        checkedPost(filename, version);
-        fs.renameSync(temporary, target);
-      } else {
-        fs.linkSync(temporary, target);
-      }
+      writeMarkdownFile(path.join(root, filename), content, record ? () => checkedPost(filename, version) : undefined);
     } catch (error) {
       if (error.code === 'EEXIST') fail(409, '文章文件已存在，请换一个网址尾段。');
       throw error;
-    } finally {
-      fs.rmSync(temporary, { force: true });
     }
     return read(filename).post;
   }

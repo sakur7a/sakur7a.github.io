@@ -45,6 +45,8 @@ Enter a title and write Markdown. The writing desk generates front matter and sa
 
 In **文章设置**, **封面地址** sets the image used in link previews. **在正文前显示封面** also shows it between the article header and body. The switch is off by default. For handwritten Markdown, set `show_cover: true` next to `cover` to enable it.
 
+Select **独立页面 → About** in the writing desk to edit the About page. The list shows the Markdown files in `content/pages/`. Edit the title and body, or set a link-preview description in **页面设置**. Saving updates the local file. Commit it and use the site's normal GitHub Pages deployment to publish it.
+
 Create `_posts/2026-11-18-my-post.md` with Markdown and YAML front matter.
 
 ```markdown

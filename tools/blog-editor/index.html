@@ -17,7 +17,7 @@
       </div>
     </header>
     <div class="workspace">
-      <aside class="library">
+      <aside class="library" id="library">
         <div class="library-heading">
           <h2>文章 <span id="count"></span></h2>
           <button type="button" id="new-post" class="new-post"><span aria-hidden="true">+</span> 新建</button>
@@ -25,6 +25,12 @@
         <button type="button" id="draft" class="post-item draft" hidden>新文章</button>
         <nav id="posts" aria-label="本地文章"></nav>
         <p id="library-status" role="status" hidden></p>
+        <section class="page-library" aria-labelledby="pages-heading">
+          <div class="library-heading"><h2 id="pages-heading">独立页面</h2></div>
+          <nav id="pages" aria-labelledby="pages-heading"></nav>
+          <p id="pages-empty" hidden>暂无独立页面</p>
+          <p id="pages-status" role="status" hidden></p>
+        </section>
         <details class="trash">
           <summary>回收站 <span id="trash-count"></span></summary>
           <p id="trash-empty">回收站为空</p>
@@ -33,17 +39,17 @@
       </aside>
       <main class="document">
         <header class="document-header">
-          <label class="title-label" for="title">文章标题</label>
+          <label class="title-label" id="title-label" for="title">文章标题</label>
           <input id="title" class="title" type="text" placeholder="给文章起个标题" required maxlength="160" autocomplete="off">
           <details id="settings">
-            <summary>文章设置 <span id="path"></span></summary>
+            <summary><span id="settings-label">文章设置</span> <span id="path"></span></summary>
             <div class="settings-grid">
-              <label>日期<input id="date" type="date" min="0001-01-01" max="9999-12-31" required></label>
-              <label>网址尾段<input id="slug" type="text" placeholder="随标题生成" maxlength="80" autocomplete="off"></label>
-              <label>分类<input id="categories" type="text" placeholder="用逗号分隔" maxlength="240"></label>
-              <label>摘要<input id="summary" type="text" placeholder="可选" maxlength="500"></label>
+              <label data-post-only>日期<input id="date" type="date" min="0001-01-01" max="9999-12-31" required></label>
+              <label data-post-only>网址尾段<input id="slug" type="text" placeholder="随标题生成" maxlength="80" autocomplete="off"></label>
+              <label data-post-only>分类<input id="categories" type="text" placeholder="用逗号分隔" maxlength="240"></label>
+              <label><span id="summary-label">摘要</span><input id="summary" type="text" placeholder="可选" maxlength="500"></label>
             </div>
-            <div class="cover-settings">
+            <div class="cover-settings" data-post-only>
               <label>封面地址<input id="cover" type="text" placeholder="/Blog/assets/images/…" autocomplete="off"></label>
               <label class="show-cover"><input id="show-cover" type="checkbox" disabled>在正文前显示封面</label>
             </div>

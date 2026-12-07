@@ -7,7 +7,10 @@ const showCover = get('show-cover');
 const save = get('save');
 const status = get('status');
 const list = get('posts');
+const pages = get('pages');
 const draft = get('draft');
+const settings = get('settings');
+const postOnly = settings.querySelectorAll('[data-post-only]');
 const panels = get('panes');
 const preview = get('preview');
 const formatters = {
@@ -16,7 +19,7 @@ const formatters = {
   math: text => '$$\n' + (text || 'x^2') + '\n$$\n',
 };
 
-let state = { posts: [], today: '', unavailable: [], trash: [] };
+let state = { posts: [], pages: [], today: '', unavailable: [], unavailablePages: [], trash: [] };
 let current = null;
 let baseline = '';
 let busy = true;
@@ -25,6 +28,7 @@ let previewVersion = 0;
 
 const values = () => ({ ...Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value])), showCover: showCover.checked });
 const dirty = () => JSON.stringify(values()) !== baseline;
+const entryKind = entry => entry?.kind ?? 'post';
 const automaticSlug = title => title.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join('-').slice(0, 80).replace(/-$/, '');
 
 function setStatus(message, error = false) {
@@ -61,6 +65,26 @@ function updateCoverControl() {
   if (!hasCover) showCover.checked = false;
 }
 
+function libraryButton(entry) {
+  const kind = entryKind(entry);
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = 'post-item';
+  item.dataset.file = entry.file;
+  item.dataset.kind = kind;
+  if (entry.file === current?.file && kind === entryKind(current)) item.setAttribute('aria-current', 'true');
+  const detail = document.createElement(kind === 'page' ? 'span' : 'time');
+  if (kind === 'page') {
+    detail.className = 'page-filename';
+    detail.textContent = entry.file;
+  } else {
+    detail.dateTime = entry.date;
+    detail.textContent = entry.date;
+  }
+  item.append(entry.title, detail);
+  return item;
+}
+
 function refreshList() {
   get('count').textContent = state.posts.length;
   draft.hidden = Boolean(current);
@@ -69,18 +93,12 @@ function refreshList() {
   const warnings = get('library-status');
   warnings.hidden = !state.unavailable.length;
   warnings.textContent = state.unavailable.length ? '有无法打开的文章文件：' + state.unavailable.join('、') : '';
-  list.replaceChildren(...state.posts.map(post => {
-    const item = document.createElement('button');
-    const date = document.createElement('time');
-    item.type = 'button';
-    item.className = 'post-item';
-    item.dataset.file = post.file;
-    if (post.file === current?.file) item.setAttribute('aria-current', 'true');
-    date.dateTime = post.date;
-    date.textContent = post.date;
-    item.append(post.title, date);
-    return item;
-  }));
+  list.replaceChildren(...state.posts.map(libraryButton));
+  pages.replaceChildren(...state.pages.map(libraryButton));
+  get('pages-empty').hidden = state.pages.length > 0 || state.unavailablePages.length > 0;
+  const pageWarnings = get('pages-status');
+  pageWarnings.hidden = !state.unavailablePages.length;
+  pageWarnings.textContent = pageWarnings.hidden ? '' : '有无法打开的页面文件：' + state.unavailablePages.join('、');
   get('trash-count').textContent = state.trash.length;
   get('trash-empty').hidden = Boolean(state.trash.length);
   get('trash-list').replaceChildren(...state.trash.map(post => {
@@ -98,10 +116,10 @@ function refreshList() {
   }));
 }
 
-function updateLibrary(post) {
-  state.posts = state.posts.filter(item => item.file !== post.file);
-  state.posts.push(post);
-  state.posts.sort((left, right) => right.date.localeCompare(left.date) || left.title.localeCompare(right.title, 'zh'));
+function updateLibrary(entry) {
+  const key = entryKind(entry) === 'page' ? 'pages' : 'posts';
+  state[key] = [...state[key].filter(item => item.file !== entry.file), entry]
+    .sort((left, right) => (right.date ?? '').localeCompare(left.date ?? '') || left.title.localeCompare(right.title, 'zh'));
 }
 
 function setView(view) {
@@ -157,7 +175,9 @@ function update() {
   const { date, slug, title } = values();
   const routeSlug = slug.trim() || (current ? '' : automaticSlug(title));
   const routeDate = current?.routeDate || date;
-  get('path').textContent = routeDate && routeSlug ? '/Blog/' + routeDate + '/' + routeSlug + '/' : '';
+  get('path').textContent = entryKind(current) === 'page'
+    ? current.file
+    : routeDate && routeSlug ? '/Blog/' + routeDate + '/' + routeSlug + '/' : '';
   if (!current) draft.textContent = title.trim() || '新文章';
   updateCoverControl();
   save.disabled = busy || !dirty();
@@ -165,14 +185,25 @@ function update() {
   updatePreview();
 }
 
-function show(post) {
-  current = post;
-  const data = post ?? { date: state.today, categories: '随笔' };
+function show(entry) {
+  const kind = entryKind(entry);
+  if (kind !== entryKind(current)) settings.open = false;
+  current = entry;
+  const page = kind === 'page';
+  const data = entry ?? { date: state.today, categories: '随笔' };
   for (const [key, field] of Object.entries(fields)) field.value = data[key] ?? '';
+  for (const section of postOnly) section.hidden = page;
+  settings.toggleAttribute('data-page', page);
+  get('title-label').textContent = page ? '页面标题' : '文章标题';
+  fields.title.placeholder = page ? '页面标题' : '给文章起个标题';
+  get('settings-label').textContent = page ? '页面设置' : '文章设置';
+  get('summary-label').textContent = page ? '分享描述' : '摘要';
+  fields.date.disabled = page;
+  fields.body.required = !page;
   fields.cover.placeholder = data.headerImage || '/Blog/assets/images/…';
   showCover.checked = Boolean(data.showCover && (data.cover || data.headerImage));
   baseline = JSON.stringify(values());
-  get('settings-actions').hidden = !post;
+  get('settings-actions').hidden = !entry || page;
   refreshList();
   setView('write');
   update();
@@ -191,13 +222,15 @@ get('new-post').addEventListener('click', () => {
 
 draft.addEventListener('click', () => fields.title.focus());
 
-list.addEventListener('click', async event => {
-  const item = event.target.closest('[data-file]');
-  if (!item || item.dataset.file === current?.file || !canSwitch()) return;
+get('library').addEventListener('click', async event => {
+  const item = event.target.closest('button[data-file]');
+  if (!item) return;
+  const { file, kind } = item.dataset;
+  if ((file === current?.file && kind === entryKind(current)) || !canSwitch()) return;
   setBusy(true);
-  setStatus('正在打开文章…');
+  setStatus(kind === 'page' ? '正在打开页面…' : '正在打开文章…');
   try {
-    show(await request('/api/post?file=' + encodeURIComponent(item.dataset.file)));
+    show(await request(`/api/${kind}?file=${encodeURIComponent(file)}`));
     setStatus('已读取本地文件');
   } catch (error) {
     setStatus(error.message, true);
@@ -215,17 +248,22 @@ form.addEventListener('invalid', event => {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (busy || !dirty()) return;
-  const payload = values();
-  payload.slug = payload.slug.trim() || (current ? '' : automaticSlug(payload.title));
+  const { title, summary, body, ...postSettings } = values();
+  const kind = entryKind(current);
+  const payload = { title, summary, body, file: current?.file, version: current?.version };
+  if (kind === 'post') {
+    postSettings.slug = postSettings.slug.trim() || (current ? '' : automaticSlug(title));
+    Object.assign(payload, postSettings);
+  }
   setBusy(true);
   setStatus('正在保存…');
   try {
-    const post = await request('/api/post', { ...payload, file: current?.file, version: current?.version });
-    updateLibrary(post);
+    const entry = await request(`/api/${kind}`, payload);
+    updateLibrary(entry);
     const view = panels.dataset.view;
-    show(post);
+    show(entry);
     setView(view);
-    setStatus('已保存 · ' + post.file);
+    setStatus('已保存 · ' + entry.file);
   } catch (error) {
     setStatus(error.message, true);
   } finally {

@@ -104,6 +104,8 @@ test("archive groups every published post and links to the categories", async ({
   const searchIndex = await (await request.get("search.json")).json();
   await page.goto("archive.html?from=old#essays", { waitUntil: "commit" });
   await expect(page).toHaveURL(/\/Blog\/archive\/\?from=old#essays$/);
+  await expect(page.getByRole("heading", { name: "Archive", level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle("Archive | Sakura");
 
   await expect(page.locator("#essays")).toContainText("随便写写");
   await expect(page.locator("#study")).toContainText("Data Lab");
