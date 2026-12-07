@@ -66,7 +66,6 @@
   padding-inline-start: calc(0.75rem + 0.65rem * var(--toc-depth));
   color: var(--muted);
   line-height: 1.45;
-  text-decoration: none;
   overflow-wrap: anywhere;
 }
 
@@ -118,10 +117,6 @@
 
 .prose p {
   text-wrap: pretty;
-}
-
-.prose a {
-  text-decoration: none;
 }
 
 .prose :is(h1, h2, h3, h4, h5, h6) {
@@ -271,10 +266,6 @@
   padding-block-start: 1rem;
   border-block-start: 1px solid var(--line);
   font-size: 0.9375rem;
-}
-
-.article-footer a {
-  text-decoration: none;
 }
 
 .pswp-caption {

@@ -5,6 +5,11 @@ const DECOMPOSITION_TITLE = "图层分解：1. 从 Qwen-Image-Layered 开始";
 
 test("home page shows all articles in publication order", async ({ page, request }) => {
   await page.goto("./");
+  await page.keyboard.press("Tab");
+  const skipLink = page.getByRole("link", { name: "跳转到内容" });
+  await expect(skipLink).toBeFocused();
+  await expect(skipLink).toHaveCSS("text-decoration-line", "none");
+
 
   const navigation = page.getByRole("navigation", { name: "Blog navigation" });
   await expect(navigation.getByRole("link", { name: "Archive" })).toHaveAttribute("href", "/Blog/archive/");
@@ -132,7 +137,7 @@ test("search results are linkable and open the original article", async ({ page 
   await expect(page).toHaveURL(/2026-07-15\/decomposition\/$/);
 });
 
-test("archive groups every published post and links to the categories", async ({ page, request }) => {
+test("archive groups every published post and links to the categories", async ({ page, request, isMobile }) => {
   const searchIndex = await (await request.get("search.json")).json();
   await page.goto("archive.html?from=old#essays", { waitUntil: "commit" });
   await expect(page).toHaveURL(/\/Blog\/archive\/\?from=old#essays$/);
@@ -142,8 +147,14 @@ test("archive groups every published post and links to the categories", async ({
   await expect(page.locator("#essays")).toContainText("随便写写");
   await expect(page.locator("#study")).toContainText("Data Lab");
   await expect(page.locator("#study")).toContainText("图层分解");
-  const links = await page.locator(".archive-list a").evaluateAll(items => items.map(item => item.getAttribute("href")));
+  const articleLinks = page.locator(".archive-list a");
+  const links = await articleLinks.evaluateAll(items => items.map(item => item.getAttribute("href")));
   expect(new Set(links)).toEqual(new Set(searchIndex.map(({ url }) => url)));
+  await expect(articleLinks.first()).toHaveCSS("text-decoration-line", "none");
+  if (!isMobile) {
+    await articleLinks.first().hover();
+    await expect(articleLinks.first()).toHaveCSS("text-decoration-line", "none");
+  }
 
   for (const list of await page.locator(".archive-list").all()) {
     const dates = await list.locator("time").allTextContents();

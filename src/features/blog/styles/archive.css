@@ -17,7 +17,6 @@
   align-items: center;
   gap: 0.4em;
   min-block-size: 2.75rem;
-  text-decoration: none;
 }
 
 .archive-nav span {

@@ -50,6 +50,7 @@ export function legacyBlogRedirect(permalink: string) {
   <meta charset="utf-8">
   <title>页面地址已更新</title>
   <link rel="canonical" href="${canonical}">
+  <style>a { text-decoration: none; }</style>
   <noscript><meta http-equiv="refresh" content="0; url=${path}"></noscript>
 </head>
 <body>
