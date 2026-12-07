@@ -120,6 +120,10 @@
   text-wrap: pretty;
 }
 
+.prose a {
+  text-decoration: none;
+}
+
 .prose :is(h1, h2, h3, h4, h5, h6) {
   margin-block: 1.65em 0.45em;
   color: var(--heading);
@@ -217,7 +221,6 @@
     margin: -0.4em auto 0;
     color: var(--muted);
     font-size: 0.78em;
-    text-decoration: none;
   }
 
   .prose .post-image-original:hover {
