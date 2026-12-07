@@ -1,7 +1,9 @@
 import { BLOG_ASSETS } from "../../../config/site.js";
 
 export function mountImageLightbox() {
-  var zoomImgs = document.querySelectorAll("#post-content img");
+  const gallery = document.querySelector("#post-content");
+  const imageSelector = "img:not(.emoji, .no-zoom)";
+  const zoomImgs = Array.from(gallery?.querySelectorAll(imageSelector) ?? []);
   if (!zoomImgs.length) return;
 
   const vendorBase = `${BLOG_ASSETS}/vendor/photoswipe/`;
@@ -25,8 +27,8 @@ export function mountImageLightbox() {
   loadScript(vendorBase + "photoswipe.umd.min.js", function () {
     loadScript(vendorBase + "photoswipe-lightbox.umd.min.js", function () {
       var lightbox = new window.PhotoSwipeLightbox({
-        gallery: "#post-content",
-        children: "img",
+        gallery,
+        children: imageSelector,
         pswpModule: window.PhotoSwipe,
         bgOpacity: 0.92,
         padding: { top: 44, bottom: 24, left: 16, right: 16 }
@@ -34,7 +36,6 @@ export function mountImageLightbox() {
 
       lightbox.addFilter("domItemData", function (itemData, element) {
         if (!element) return itemData;
-        if (element.classList.contains("emoji") || element.classList.contains("no-zoom")) return null;
         itemData.src = element.getAttribute("data-pswp-src") || element.currentSrc || element.src;
         itemData.w = element.naturalWidth || window.innerWidth;
         itemData.h = element.naturalHeight || window.innerHeight;
@@ -66,6 +67,14 @@ export function mountImageLightbox() {
       });
 
       lightbox.init();
+      gallery.querySelectorAll(".post-image-original").forEach(link => {
+        const index = zoomImgs.indexOf(link.previousElementSibling);
+        if (index < 0) return;
+        link.addEventListener("click", event => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          if (lightbox.loadAndOpen(index)) event.preventDefault();
+        });
+      });
     });
   });
 }

@@ -202,6 +202,29 @@
   border-radius: 0.2rem;
 }
 
+.prose .post-image-original {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .prose .post-image-portrait {
+    max-inline-size: min(100%, calc(min(520px, 65svh) * var(--post-image-ratio)));
+  }
+
+  .prose .post-image-original {
+    display: block;
+    inline-size: fit-content;
+    margin: -0.4em auto 0;
+    color: var(--muted);
+    font-size: 0.78em;
+    text-decoration: none;
+  }
+
+  .prose .post-image-original:hover {
+    color: var(--accent);
+  }
+}
+
 #post-content img:not(.emoji, .no-zoom) {
   cursor: zoom-in;
 }

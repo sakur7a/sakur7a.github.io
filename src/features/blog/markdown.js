@@ -1,6 +1,7 @@
 import { fromHtml } from 'hast-util-from-html';
 import legacy from './legacy-headings.json' with { type: 'json' };
 import { legacyPostPermalink } from '../../config/site.js';
+import { formatBodyImage, originalImageLinkClass } from './body-images.js';
 
 export const textOf = node => node.value ?? (node.children || []).map(textOf).join('');
 const normalized = text => text.replace(/\s+/g, ' ').trim();
@@ -11,6 +12,7 @@ const previewExcludedTags = new Set(['pre', 'table', 'script', 'style', 'templat
 function previewText(node) {
   if (node.type === 'text') return node.value;
   if (node.type !== 'element' || previewExcludedTags.has(node.tagName) || node.properties.ariaHidden === 'true') return '';
+  if (node.properties.className?.includes(originalImageLinkClass)) return '';
   if (node.tagName === 'br') return ' ';
   const text = node.children.map(previewText).join('');
   return node.tagName === 'li' || previewBlocks.has(node.tagName) ? ` ${text} ` : text;
@@ -80,15 +82,17 @@ function formatCallout(node) {
 }
 
 export function rehypeCompatibility() {
-  return (tree, file) => {
+  return async (tree, file) => {
     const { permalink, previous_permalinks: previous = [] } = file.data.astro?.frontmatter ?? {};
     const routes = [...(Array.isArray(previous) ? previous : []), permalink];
     const headings = routes.map(route => typeof route === 'string' && legacy[legacyPostPermalink(route)]).find(Boolean) || [];
     const used = new Set();
+    const bodyImages = [];
     function walk(parent) {
       for (let index = 0; index < (parent.children || []).length; index++) {
         const node = parent.children[index];
         if (node.type !== 'element') continue;
+        if (node.tagName === 'p') bodyImages.push(formatBodyImage(node));
         if (node.tagName === 'blockquote') formatCallout(node);
         if (/^h[1-6]$/.test(node.tagName)) {
           node.properties.tabIndex = -1;
@@ -116,5 +120,6 @@ export function rehypeCompatibility() {
       }
     }
     walk(tree);
+    await Promise.all(bodyImages);
   };
 }

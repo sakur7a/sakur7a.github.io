@@ -31,6 +31,7 @@ test("home page shows all articles in publication order", async ({ page, request
   await expect(excerpt).toHaveCSS("-webkit-line-clamp", "3");
   const readMore = firstPost.getByRole("link", { name: "Read more: 两年前的自己" });
   await expect(readMore).toHaveAttribute("href", "/Blog/2026-10-06/ai/");
+  await expect(readMore).toHaveCSS("text-decoration-line", "none");
   await readMore.click();
   await expect(page.locator("#post-content > p").first()).toHaveText(/^突然发觉自己快半年没有认真写过开发代码了/);
   await expect(page.locator(".article-heading")).not.toContainText("ai 发展的一些感想");
@@ -58,6 +59,37 @@ test("a current post starts with the article while its cover remains in link pre
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /2026-07-16-freely\/cover\.webp$/);
   await expect(page.getByText("刚考完期末考，有点心烦，来审判下自己吧。图片是文山湖。")).toBeVisible();
   await expect(page.locator('#post-content img[src*="791350730a0e9bb6beac365f247886df.webp"]')).toBeVisible();
+});
+
+test("portrait screenshots fit the desktop viewport and open at original resolution", async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.goto("2026-07-16/freely/");
+
+  const image = page.locator("#post-content img").first();
+  const original = page.getByText("查看原图", { exact: true });
+  const { width, height } = await image.boundingBox();
+  expect(height / width).toBeCloseTo(2532 / 1170, 2);
+  if (isMobile) {
+    expect(width).toBeCloseTo(358, 0);
+    await expect(original).toBeHidden();
+    return;
+  }
+
+  expect(height).toBeCloseTo(520, 0);
+  await expect(original).toHaveCSS("text-decoration-line", "none");
+  await page.setViewportSize({ width: 1200, height: 700 });
+  await expect.poll(async () => Math.round((await image.boundingBox()).height)).toBe(455);
+
+  await original.focus();
+  await original.press("Enter");
+  const viewer = page.getByRole("dialog");
+  const fullSize = viewer.locator(".pswp__img").first();
+  await expect.poll(() => fullSize.evaluate(element => [element.naturalWidth, element.naturalHeight])).toEqual([1170, 2532]);
+  await page.waitForFunction(() => window.pswp?.opener.isOpen);
+  await viewer.getByRole("button", { name: /close/i }).click();
+  await expect(viewer).toBeHidden();
+  await image.click();
+  await expect(viewer).toBeVisible();
 });
 
 test("about page displays text with its configured image available to link previews", async ({ page }) => {
