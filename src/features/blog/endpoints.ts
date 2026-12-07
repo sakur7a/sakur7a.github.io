@@ -3,6 +3,8 @@ import { BLOG_ROOT, LEGACY_FEED_ID_ORIGIN, SITE_ORIGIN, blogPaths, legacyPostPer
 import { dateLabel, isoDate } from '../../shared/dates';
 import { blog } from './config';
 import { getPosts, getPublishedEntries } from './content';
+import type { SearchEntry } from './search-index';
+import { extractSearchText } from './search-text';
 
 const xmlEntities: Record<string, string> = {
   '&': '&amp;',
@@ -79,20 +81,15 @@ export async function feedResponse() {
   ].join(''), 'application/atom+xml; charset=utf-8');
 }
 
-export interface SearchEntry {
-  title: string;
-  url: string;
-  date: string;
-  summary: string;
-}
-
 export async function searchResponse() {
   const posts = await getPosts();
-  const entries: SearchEntry[] = posts.map(({ data }) => ({
+  const entries: SearchEntry[] = posts.map(({ data, rendered }) => ({
     title: data.title,
     url: data.permalink,
     date: dateLabel(data.date),
     summary: data.summary || '',
+    categories: data.categories,
+    ...extractSearchText(rendered?.html),
   }));
   return Response.json(entries);
 }

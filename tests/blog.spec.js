@@ -137,6 +137,26 @@ test("search results are linkable and open the original article", async ({ page 
   await expect(page).toHaveURL(/2026-07-15\/decomposition\/$/);
 });
 
+test("search finds and highlights a quoted phrase beyond the article excerpt", async ({ page }) => {
+  const phrase = "现在可能是最关键的部分吧";
+  await page.goto(`search/?q=${encodeURIComponent(`“${phrase}”`)}`);
+  const results = page.locator(".post-list-item:visible");
+  await expect(page.getByRole("status")).toHaveText("找到 1 篇文章");
+  await expect(results.getByRole("heading")).toHaveText("随便写写");
+  await expect(results.locator("mark")).toHaveText(phrase);
+
+  const query = page.getByRole("searchbox");
+  await query.fill("“最关键 部分吧”");
+  await expect(page.getByRole("status")).toHaveText("没有找到匹配的文章。");
+  await query.fill("ＱＷＥＮ图层");
+  await expect(results.first().getByRole("heading")).toHaveText(DECOMPOSITION_TITLE);
+
+  await query.clear();
+  await expect(page.getByRole("status")).toBeEmpty();
+  await expect(results.first().getByRole("heading")).toHaveText("两年前的自己");
+  await expect(results.locator("mark")).toHaveCount(0);
+});
+
 test("archive groups every published post and links to the categories", async ({ page, request, isMobile }) => {
   const searchIndex = await (await request.get("search.json")).json();
   await page.goto("archive.html?from=old#essays", { waitUntil: "commit" });

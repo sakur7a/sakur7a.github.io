@@ -63,7 +63,8 @@
 }
 
 .empty-state,
-.search-status {
+.search-status,
+.search-hint {
   color: var(--muted);
 }
 
@@ -105,11 +106,30 @@
   background: var(--accent-surface);
 }
 
-.search-status {
+.search-status,
+.search-hint {
   margin: 0.75rem 0;
   font-size: 0.9375rem;
 }
 
-.search-form + .search-status + .post-list {
+.search-form[hidden] + .search-hint {
+  display: none;
+}
+
+.search-hint q {
+  quotes: "“" "”";
+}
+
+.search-status + .post-list {
   margin-block-start: 1.65rem;
+}
+
+#search-status + .post-list .post-excerpt {
+  -webkit-line-clamp: 4;
+}
+
+.post-excerpt mark {
+  border-radius: 0.15em;
+  background: var(--accent-surface);
+  color: var(--heading);
 }

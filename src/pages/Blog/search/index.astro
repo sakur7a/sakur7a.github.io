@@ -10,10 +10,11 @@ const posts = await getPosts();
 <BlogLayout title="搜索" canonicalPath={blogPaths.searchPage} noindex>
   <header class="article-heading"><h1>搜索文章</h1></header>
   <form class="search-form" id="blog-search" role="search" action={blogPaths.searchPage} hidden>
-    <label class="visually-hidden" for="search-query">搜索标题或正文开头</label>
-    <input id="search-query" name="q" type="search" placeholder="搜索标题或正文开头" autocomplete="off" />
+    <label class="visually-hidden" for="search-query">搜索标题、分类或正文</label>
+    <input id="search-query" name="q" type="search" placeholder="搜索标题、分类或正文" autocomplete="off" aria-describedby="search-hint" />
     <button type="submit">搜索</button>
   </form>
+  <p class="search-hint" id="search-hint">加引号搜索整句，例如 <q>补码原理证明</q>。</p>
   <p class="search-status" id="search-status" role="status"></p>
   <PostList posts={posts} />
 </BlogLayout>
