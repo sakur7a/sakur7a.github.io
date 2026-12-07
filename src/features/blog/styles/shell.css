@@ -271,7 +271,7 @@ html[data-theme="light"] .theme-moon {
 }
 
 .footer-links a:hover {
-  text-decoration: underline;
+  color: var(--heading);
 }
 
 @media (max-width: 30rem) {

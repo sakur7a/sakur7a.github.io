@@ -273,6 +273,10 @@
   font-size: 0.9375rem;
 }
 
+.article-footer a {
+  text-decoration: none;
+}
+
 .pswp-caption {
   position: absolute;
   inset: auto 0 0;
