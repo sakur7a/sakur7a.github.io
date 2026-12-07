@@ -5,7 +5,9 @@ const form = get('editor');
 const fields = Object.fromEntries(['title', 'date', 'slug', 'categories', 'summary', 'cover', 'body'].map(id => [id, get(id)]));
 const showCover = get('show-cover');
 const save = get('save');
+const publish = get('publish');
 const status = get('status');
+const deployment = get('deployment-status');
 const list = get('posts');
 const pages = get('pages');
 const draft = get('draft');
@@ -25,10 +27,12 @@ let baseline = '';
 let busy = true;
 let previewTimer;
 let previewVersion = 0;
+const publications = new Map();
 
 const values = () => ({ ...Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value])), showCover: showCover.checked });
 const dirty = () => JSON.stringify(values()) !== baseline;
 const entryKind = entry => entry?.kind ?? 'post';
+const entryKey = entry => entry && `${entryKind(entry)}:${entry.file}`;
 const automaticSlug = title => title.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join('-').slice(0, 80).replace(/-$/, '');
 
 function setStatus(message, error = false) {
@@ -48,6 +52,39 @@ async function request(url, data) {
   return result;
 }
 
+function showDeployment() {
+  const currentPublication = publications.get(entryKey(current));
+  deployment.hidden = !currentPublication;
+  deployment.textContent = currentPublication?.message ?? '';
+  deployment.toggleAttribute('data-error', currentPublication?.state === 'failed');
+}
+
+async function watchDeployment(entry, result) {
+  const key = entryKey(entry);
+  const publication = { state: 'queued', message: '已提交，等待 GitHub Pages 部署。' };
+  if (!result.workflow) publication.message = '已推送到远端。';
+  publications.set(key, publication);
+  showDeployment();
+  if (!result.workflow) return;
+
+  for (let attempt = 0; attempt < 24; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 10000));
+    if (publications.get(key) !== publication) return;
+    try {
+      const update = await request(`/api/deployment?commit=${result.commit}`);
+      if (publications.get(key) !== publication) return;
+      Object.assign(publication, update);
+      showDeployment();
+      if (update.state === 'deployed' || update.state === 'failed') return;
+    } catch {
+      publication.message = '已提交，暂时无法读取部署状态。';
+      showDeployment();
+    }
+  }
+  publication.message = '已提交，请在 GitHub Actions 查看最终结果。';
+  showDeployment();
+}
+
 function setBusy(value) {
   busy = value;
   for (const [key, field] of Object.entries(fields)) {
@@ -57,6 +94,7 @@ function setBusy(value) {
   get('delete-post').disabled = value;
   updateCoverControl();
   save.disabled = value || !dirty();
+  publish.disabled = value || (!current && !dirty());
 }
 
 function updateCoverControl() {
@@ -181,6 +219,7 @@ function update() {
   if (!current) draft.textContent = title.trim() || '新文章';
   updateCoverControl();
   save.disabled = busy || !dirty();
+  publish.disabled = busy || (!current && !dirty());
   if (!busy) setStatus(dirty() ? '有未保存的修改' : current ? '已读取本地文件' : '新文章');
   updatePreview();
 }
@@ -205,6 +244,7 @@ function show(entry) {
   baseline = JSON.stringify(values());
   get('settings-actions').hidden = !entry || page;
   refreshList();
+  showDeployment();
   setView('write');
   update();
 }
@@ -247,7 +287,9 @@ form.addEventListener('invalid', event => {
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (busy || !dirty()) return;
+  const shouldPublish = event.submitter === publish;
+  const needsSave = dirty();
+  if (busy || (!needsSave && (!shouldPublish || !current))) return;
   const { title, summary, body, ...postSettings } = values();
   const kind = entryKind(current);
   const payload = { title, summary, body, file: current?.file, version: current?.version };
@@ -256,14 +298,23 @@ form.addEventListener('submit', async event => {
     Object.assign(payload, postSettings);
   }
   setBusy(true);
-  setStatus('正在保存…');
+  setStatus(needsSave ? '正在保存…' : '正在发布…');
   try {
-    const entry = await request(`/api/${kind}`, payload);
-    updateLibrary(entry);
-    const view = panels.dataset.view;
-    show(entry);
-    setView(view);
-    setStatus('已保存 · ' + entry.file);
+    if (needsSave) {
+      const entry = await request(`/api/${kind}`, payload);
+      updateLibrary(entry);
+      const view = panels.dataset.view;
+      show(entry);
+      setView(view);
+      setStatus('已保存 · ' + entry.file);
+    }
+    if (shouldPublish) {
+      const { file, version } = current;
+      setStatus('正在发布 · ' + file);
+      const result = await request('/api/publish', { kind, file, version });
+      setStatus(result.pushed ? '已保存 · ' + file : '远端已有此版本');
+      if (result.pushed) void watchDeployment(current, result);
+    }
   } catch (error) {
     setStatus(error.message, true);
   } finally {
@@ -334,7 +385,7 @@ panels.addEventListener('click', event => {
 window.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
-    if (!save.disabled) form.requestSubmit();
+    if (!save.disabled) form.requestSubmit(save);
   }
 });
 window.addEventListener('beforeunload', event => {

@@ -40,8 +40,11 @@ button:disabled { cursor: default; opacity: 0.55; }
 .wordmark [lang="en"] { font: 700 1.75rem/1 Georgia, serif; letter-spacing: -0.045em; color: var(--blue); }
 .wordmark-divider { width: 1px; height: 1.3rem; background: var(--line); }
 .save-controls { justify-content: end; }
-#status { font-size: 0.78rem; color: var(--muted); overflow-wrap: anywhere; }
-#status[data-error] { color: #9b302f; }
+.editor-status { display: grid; gap: 0.18rem; min-width: 0; max-width: 28rem; text-align: end; }
+#status, #deployment-status { font-size: 0.78rem; color: var(--muted); overflow-wrap: anywhere; }
+#status[data-error], #deployment-status[data-error] { color: #9b302f; }
+.document-actions { display: flex; gap: 0.45rem; }
+.secondary { border: 1px solid var(--line); border-radius: 0.25rem; padding: 0.6rem 0.75rem; white-space: nowrap; }
 .primary { border-radius: 0.25rem; padding: 0.65rem 0.9rem; color: white; background: var(--blue); white-space: nowrap; }
 .primary:hover { background: #17375e; }
 
@@ -125,7 +128,8 @@ dialog p { overflow-wrap: anywhere; }
   .wordmark { gap: 0.45rem; padding-top: 0.45rem; }
   .wordmark [lang="en"] { font-size: 1.45rem; }
   .save-controls { flex-direction: column-reverse; align-items: end; gap: 0.3rem; }
-  #status { max-width: 12rem; text-align: end; }
+  .editor-status { max-width: 13rem; }
+  .document-actions button { padding-inline: 0.55rem; font-size: 0.85rem; }
   .workspace { display: block; }
   .library { padding: 0.65rem 1rem; border: 0; border-bottom: 1px solid var(--line); }
   .library-heading { padding: 0 0 0.45rem; }

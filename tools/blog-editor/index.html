@@ -12,8 +12,14 @@
     <header class="topbar">
       <div class="wordmark"><span lang="en">Sakura</span><span class="wordmark-divider"></span>写作台</div>
       <div class="save-controls">
-        <span id="status" role="status">正在读取文章…</span>
-        <button class="primary" id="save" type="submit" disabled>保存 Markdown</button>
+        <div class="editor-status">
+          <span id="status" role="status">正在读取文章…</span>
+          <span id="deployment-status" role="status" hidden></span>
+        </div>
+        <div class="document-actions">
+          <button class="secondary" id="save" type="submit" disabled>保存本地</button>
+          <button class="primary" id="publish" type="submit" aria-label="发布到博客" disabled>发布</button>
+        </div>
       </div>
     </header>
     <div class="workspace">

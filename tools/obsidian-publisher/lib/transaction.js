@@ -32,11 +32,11 @@ export async function transact(root, operation, options = {}) {
         if (!directory) throw new Error(`Unexpected publish path: ${relative}`);
         inside(worktree, relative, directory);
       }
-      const selected = paths.filter(relative => fs.existsSync(path.join(worktree, relative)) || git(worktree, ['ls-files', '--', relative]));
+      const selected = paths.filter(relative => fs.existsSync(path.join(worktree, relative)) || git(worktree, ['--literal-pathspecs', 'ls-files', '--', relative]));
       if (!selected.length) return { ...result, pushed: false };
-      git(worktree, ['add', '-A', '--', ...selected]);
+      git(worktree, ['--literal-pathspecs', 'add', '-A', '--', ...selected]);
       if (!git(worktree, ['diff', '--cached', '--name-only'])) return { ...result, pushed: false };
-      git(worktree, ['commit', '-m', options.message || `post: ${result.title || 'update content'}`, '--', ...selected]);
+      git(worktree, ['--literal-pathspecs', 'commit', '-m', options.message || `post: ${result.title || 'update content'}`, '--', ...selected]);
       const commit = git(worktree, ['rev-parse', 'HEAD']);
       if (!options.noPush) {
         try { git(worktree, ['-c', 'http.sslBackend=openssl', 'push', 'origin', 'HEAD:main']); }

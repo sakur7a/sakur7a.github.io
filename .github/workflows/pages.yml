@@ -38,10 +38,10 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Browser tests
+      - name: Browser smoke tests for the publishing artifact
         env:
           PLAYWRIGHT_CHANNEL: chrome
-        run: npm run test:e2e
+        run: npm run test:e2e -- tests/live-content.spec.js
 
       - name: Configure Pages
         if: github.event_name != 'pull_request' && github.repository == 'sakur7a/sakur7a.github.io'
@@ -52,6 +52,21 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: dist/
+
+      - name: Browser regressions with the reference articles
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
+        run: |
+          # Exact text, formula, and legacy-link assertions use a fixed set of Markdown inputs.
+          fixture=8d9d771472d33ba6b962e39444122fed5210bf0d
+          if ! git cat-file -e "$fixture^{commit}" 2>/dev/null; then
+            git fetch --depth=1 origin "$fixture"
+          fi
+          if ! git diff --quiet "$fixture" HEAD -- _posts content/pages; then
+            git restore --source="$fixture" --staged --worktree -- _posts content/pages
+            npm run build
+          fi
+          npm run test:e2e -- --grep-invert '@live-content'
 
   deploy:
     if: github.event_name != 'pull_request' && github.repository == 'sakur7a/sakur7a.github.io'
