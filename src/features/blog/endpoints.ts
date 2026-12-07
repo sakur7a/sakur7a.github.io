@@ -22,7 +22,7 @@ function xmlResponse(body: string, contentType: string) {
 function feedEntry({ data, rendered }: CollectionEntry<'posts'>) {
   const url = escapeXml(SITE_ORIGIN + data.permalink);
   // Atom readers use the ID to recognize previously seen entries.
-  const id = escapeXml(LEGACY_FEED_ID_ORIGIN + legacyPostPermalink(data.permalink));
+  const id = escapeXml(LEGACY_FEED_ID_ORIGIN + legacyPostPermalink(data.previous_permalinks[0] ?? data.permalink));
   const date = isoDate(data.date);
   const html = (rendered?.html || '')
     .replaceAll(`src="${BLOG_ROOT}`, `src="${SITE_ORIGIN}${BLOG_ROOT}`)

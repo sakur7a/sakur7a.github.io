@@ -1,8 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-const ML_POST = "2026-05-07/ml/";
 const DATA_LAB_POST = "2026-06-29/data-lab/";
-const DECOMPOSITION_TITLE = "图层分解：1. 从 qwen-image-layered 开始";
+const DECOMPOSITION_TITLE = "图层分解：1. 从 Qwen-Image-Layered 开始";
 
 test("home page shows all articles in publication order", async ({ page, request }) => {
   await page.goto("./");
@@ -21,10 +20,20 @@ test("home page shows all articles in publication order", async ({ page, request
   await expect(page.getByText("记录技术、生活和一些长期有效的小想法", { exact: true })).toHaveCount(0);
   const list = page.getByRole("region", { name: "文章列表" });
   await expect(list.getByRole("heading").first()).toHaveText("两年前的自己");
-  await expect(list.getByRole("link", { name: "随便写写" })).toHaveAttribute("href", "/Blog/2026-07-16/freely/");
+  await expect(list.getByRole("link", { name: "随便写写", exact: true })).toHaveAttribute("href", "/Blog/2026-07-16/freely/");
   const dates = await list.locator("time").allTextContents();
   expect(dates).toEqual([...dates].sort().reverse());
   await expect(list.locator("img")).toHaveCount(0);
+
+  const firstPost = list.locator(".post-list-item").first();
+  const excerpt = firstPost.locator(".post-excerpt");
+  await expect(excerpt).toHaveText(/^突然发觉自己快半年没有认真写过开发代码了/);
+  await expect(excerpt).toHaveCSS("-webkit-line-clamp", "3");
+  const readMore = firstPost.getByRole("link", { name: "Read more: 两年前的自己" });
+  await expect(readMore).toHaveAttribute("href", "/Blog/2026-10-06/ai/");
+  await readMore.click();
+  await expect(page.locator("#post-content > p").first()).toHaveText(/^突然发觉自己快半年没有认真写过开发代码了/);
+  await expect(page.locator(".article-heading")).not.toContainText("ai 发展的一些感想");
 });
 
 test("theme toggle switches and persists the color mode", async ({ page }) => {
@@ -67,6 +76,9 @@ test("search finds a current post", async ({ page }) => {
   await query.fill("图层分解 QWEN");
   await expect(page.getByRole("heading", { name: DECOMPOSITION_TITLE })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("找到 1 篇文章");
+  await query.fill("认真写过开发代码");
+  await expect(page.getByRole("heading", { name: "两年前的自己" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("找到 1 篇文章");
   await query.fill("ZZZnoSuchPost");
   await expect(page.getByRole("status")).toHaveText("没有找到匹配的文章。");
   await query.clear();
@@ -82,7 +94,7 @@ test("search results are linkable and open the original article", async ({ page 
   await expect(page).toHaveURL(/\/Blog\/search\/\?q=/);
   await page.reload();
   await expect(page.getByRole("searchbox")).toHaveValue("图层分解");
-  const result = page.getByRole("link", { name: DECOMPOSITION_TITLE });
+  const result = page.getByRole("heading", { name: DECOMPOSITION_TITLE }).getByRole("link");
   await expect(result).toBeVisible();
   await result.click();
   await expect(page).toHaveURL(/2026-07-15\/decomposition\/$/);
@@ -94,7 +106,7 @@ test("archive groups every published post and links to the categories", async ({
   await expect(page).toHaveURL(/\/Blog\/archive\/\?from=old#essays$/);
 
   await expect(page.locator("#essays")).toContainText("随便写写");
-  await expect(page.locator("#study")).toContainText("ML");
+  await expect(page.locator("#study")).toContainText("Data Lab");
   await expect(page.locator("#study")).toContainText("图层分解");
   const links = await page.locator(".archive-list a").evaluateAll(items => items.map(item => item.getAttribute("href")));
   expect(new Set(links)).toEqual(new Set(searchIndex.map(({ url }) => url)));
@@ -109,12 +121,12 @@ test("archive groups every published post and links to the categories", async ({
   await expect(page).toHaveURL(/#study$/);
 });
 
-test("ML post supports math and heading navigation", async ({ page }) => {
-  await page.goto(ML_POST);
+test("Data Lab supports math and heading navigation", async ({ page }) => {
+  await page.goto(DATA_LAB_POST);
 
   await expect(page.locator(".post-toc")).toBeAttached();
   await expect(page.locator("#post-toc-title")).toBeAttached();
-  await expect(page.locator(".post-toc a", { hasText: "PCA 的核心目的" })).toBeAttached();
+  await expect(page.locator(".post-toc a", { hasText: "3. isTmax" })).toBeAttached();
   await expect(page.locator("#post-content .math-display .katex-html").first()).toBeVisible();
   const inline = page.locator("#post-content .math-inline .katex").first();
   await expect(inline).toBeVisible({ timeout: 15000 });
@@ -123,7 +135,6 @@ test("ML post supports math and heading navigation", async ({ page }) => {
   );
   expect(fontRatio).toBeCloseTo(1, 2);
   await expect(page.locator("#post-content .math-inline").first()).toHaveCSS("overflow-x", "visible");
-  await expect(page.locator(".post-toc .katex").first()).toBeAttached();
   await expect(page.locator(".post-toc .katex-error")).toHaveCount(0);
 });
 
@@ -142,8 +153,40 @@ test("long equations stay inside the article on a narrow screen", async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test("the complement proof keeps its equations and copy controls inside one callout", async ({ page }) => {
+  await page.goto(DATA_LAB_POST);
+  const proof = page.locator("#post-content").getByRole("note");
+  await expect(proof.locator(".callout-title")).toHaveText("补码原理证明");
+  await expect(proof.getByText("证毕。", { exact: true })).toBeVisible();
+  await expect(proof.locator(".katex-display")).toHaveCount(10);
+
+  await page.evaluate(() => {
+    window.copiedProofEquation = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async text => { window.copiedProofEquation = text; } },
+    });
+  });
+  const copy = proof.getByRole("button", { name: "复制 LaTeX 公式" }).first();
+  const equation = await copy.getAttribute("data-latex");
+  expect(equation).toContain(String.raw`\equiv 0 \pmod{2^n}`);
+  const [control, panel] = await Promise.all([copy.boundingBox(), proof.boundingBox()]);
+  expect(control.x + control.width).toBeLessThanOrEqual(panel.x + panel.width);
+  await copy.click();
+  await expect.poll(() => page.evaluate(() => window.copiedProofEquation)).toBe(equation);
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  const longEquation = proof.locator('.math-display[data-latex*="underbrace"]').nth(1).locator('.katex-display');
+  await expect(longEquation).toHaveAttribute('data-math-scrollable', 'true');
+  expect(await longEquation.evaluate(element => {
+    element.scrollLeft = element.scrollWidth;
+    return element.scrollLeft;
+  })).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 test("post formulas expose copy buttons for latex source", async ({ page }) => {
-  await page.goto(ML_POST);
+  await page.goto(DATA_LAB_POST);
   await page.waitForSelector(".math-copy-button", { timeout: 15000 });
 
   const copyButtons = page.locator(".math-copy-button");
@@ -163,19 +206,19 @@ test("post formulas expose copy buttons for latex source", async ({ page }) => {
 });
 
 test("post toc highlights the section currently being read", async ({ page, isMobile }) => {
-  await page.goto(ML_POST);
+  await page.goto(DATA_LAB_POST);
   const toc = page.locator(".post-toc");
   await toc.locator("summary").click();
 
   if (isMobile) {
-    await toc.getByRole("link", { name: "1.1 PCA 的核心目的" }).click();
-    await expect(page.getByRole("heading", { name: "1.1 PCA 的核心目的" })).toBeInViewport();
+    await toc.getByRole("link", { name: "2. tmin", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "2. tmin", exact: true })).toBeInViewport();
     return;
   }
 
-  const section = page.getByRole("heading", { name: "2.1 总体知识结构" });
+  const section = page.getByRole("heading", { name: "3. isTmax", exact: true });
   await section.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 80));
-  await expect(toc.getByRole("link", { name: "2.1 总体知识结构" })).toHaveAttribute("aria-current", "location");
+  await expect(toc.getByRole("link", { name: "3. isTmax", exact: true })).toHaveAttribute("aria-current", "location");
 });
 
 test("post toc includes level-one sections without duplicating the post title", async ({ page }) => {
@@ -184,7 +227,7 @@ test("post toc includes level-one sections without duplicating the post title", 
   const tocLabels = await page.locator(".post-toc a").allTextContents();
   expect(tocLabels).toContain("一、背景");
   expect(tocLabels).toContain("二、发展");
-  expect(tocLabels).not.toContain("图层分解：1. 从 qwen-image-layered 开始");
+  expect(tocLabels).not.toContain(DECOMPOSITION_TITLE);
 });
 
 test("the reading column uses even leading and separates paragraphs with space", async ({ page }) => {
@@ -211,7 +254,7 @@ test("post toc sits to the left of the article body on wide screens", async ({ p
   test.skip(isMobile, "wide-screen placement only");
   for (const width of [1216, 1440, 1600]) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto(ML_POST);
+    await page.goto(DATA_LAB_POST);
 
     const toc = page.locator(".post-toc");
     await toc.locator("summary").click();
@@ -225,13 +268,13 @@ test("post toc sits to the left of the article body on wide screens", async ({ p
   }
 });
 
-test("ML post renders markdown tables", async ({ page }) => {
-  await page.goto(ML_POST);
+test("Data Lab renders markdown tables", async ({ page }) => {
+  await page.goto(DATA_LAB_POST);
 
   const table = page.getByRole("table").first();
   await expect(table).toBeVisible();
-  await expect(table).toContainText("是否用类别标签");
-  await expect(table).toContainText("PCA / Eigenfaces");
+  await expect(table.getByRole("columnheader", { name: "x XOR y" })).toBeVisible();
+  await expect(table.getByRole("row")).toHaveCount(5);
 });
 
 test.describe("static reading", () => {
@@ -239,7 +282,7 @@ test.describe("static reading", () => {
 
   test("the feed of articles and the native table of contents work without JavaScript", async ({ page }) => {
     await page.goto("./");
-    await page.getByRole("link", { name: DECOMPOSITION_TITLE }).click();
+    await page.getByRole("link", { name: DECOMPOSITION_TITLE, exact: true }).click();
     await page.locator(".post-toc summary").click();
     await page.getByRole("link", { name: "二、发展" }).click();
     await expect(page.getByRole("heading", { name: "二、发展" })).toBeInViewport();

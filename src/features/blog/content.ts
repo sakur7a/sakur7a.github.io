@@ -1,5 +1,5 @@
 import { getCollection } from 'astro:content';
-import { BLOG_ROOT, pagePermalink } from '../../config/site.js';
+import { BLOG_ROOT, pagePermalink, postPermalinkKey } from '../../config/site.js';
 import { blog } from './config';
 
 export async function getPosts() {
@@ -29,13 +29,14 @@ export async function getPublishedEntries() {
 export async function getPostRoutes() {
   const posts = await getPosts();
   const seen = new Set<string>();
-  return posts.map(entry => {
-    const url = entry.data.permalink;
-    if (seen.has(url)) throw new Error(`Duplicate blog permalink: ${url}`);
-    seen.add(url);
-    const [date, slug] = url.slice(BLOG_ROOT.length, -1).split('/');
-    return { params: { date, slug }, props: { entry } };
-  });
+  return posts.flatMap(entry => [entry.data.permalink, ...entry.data.previous_permalinks.filter(url => url !== entry.data.permalink)]
+    .map(url => {
+      const key = postPermalinkKey(url);
+      if (seen.has(key)) throw new Error(`Duplicate blog permalink: ${url}`);
+      seen.add(key);
+      const [date, slug] = url.slice(BLOG_ROOT.length, -1).split('/');
+      return { params: { date, slug }, props: { entry, isRedirect: url !== entry.data.permalink } };
+    }));
 }
 
 export async function getPageRoutes() {

@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test';
-import baseline from './migration-baseline.json' with { type: 'json' };
-import { SITE_ORIGIN, canonicalPostPermalink } from '../src/config/site.js';
+import migrationBaseline from './migration-baseline.json' with { type: 'json' };
+import { LEGACY_FEED_ID_ORIGIN, SITE_ORIGIN, canonicalPostPermalink } from '../src/config/site.js';
+
+const retiredPost = '/Blog/2026-05-07/ml.html';
+const baseline = migrationBaseline.filter(post => post.url !== retiredPost);
 
 test('homepage and blog share theme while homepage stays in English', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('lang', 'zh'));
@@ -31,7 +34,7 @@ test('old homepage theme preference is retained', async ({ page }) => {
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(32, 33, 43)');
 });
 
-test('all original posts keep their heading anchors, images, tables and formulas', async ({ page }) => {
+test('retained posts keep their heading anchors, images, tables and formulas', async ({ page }) => {
   test.setTimeout(120000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -75,7 +78,7 @@ test('feed, search and sitemap retain all published articles without source note
   expect(new Set(urls).size).toBe(urls.length);
   const feed = await (await request.get('/Blog/feed.xml')).text();
   for (const url of urls) expect(feed).toContain(`<link href="${SITE_ORIGIN}${url}"/>`);
-  for (const post of baseline) expect(feed).toContain(`<id>https://sakur7a.github.io${post.url}</id>`);
+  for (const post of baseline) expect(feed).toContain(`<id>${LEGACY_FEED_ID_ORIGIN}${post.url}</id>`);
   expect(feed.match(/<entry>/g)).toHaveLength(urls.length);
   expect(feed).toContain('<content type="html">');
   const sitemap = await (await request.get('/sitemap.xml')).text();
@@ -84,6 +87,11 @@ test('feed, search and sitemap retain all published articles without source note
   expect(sitemap).toContain(`<loc>${SITE_ORIGIN}/Blog/about/</loc>`);
   for (const url of urls) expect(sitemap).toContain(`<loc>${SITE_ORIGIN}${url}</loc>`);
   for (const post of baseline) expect(sitemap).not.toContain(`<loc>${SITE_ORIGIN}${post.url}</loc>`);
+  const retiredCanonical = canonicalPostPermalink(retiredPost);
+  expect(urls).not.toContain(retiredCanonical);
+  expect(feed).not.toContain(retiredPost);
+  expect(sitemap).not.toContain(retiredCanonical);
+  for (const url of [retiredCanonical, retiredPost]) expect((await request.get(url)).status()).toBe(404);
   for (const url of ['/obsidian/Published/ML.md', '/scripts/obsidian-publish.js', '/tools/obsidian-publisher/plugin/main.js', '/_posts/2026-05-07-ml.md']) {
     expect((await request.get(url)).status()).toBe(404);
   }

@@ -1,0 +1,14 @@
+@import '/preview-shell.css';
+@import '/preview-article.css';
+@import '/preview-callouts.css';
+@import '/katex.css';
+
+html[data-theme="light"] {
+  --bg: #f9f7f2;
+  --font-title: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif;
+  --prose-size: 1rem;
+}
+body { padding: 1.25rem clamp(0.9rem, 5vw, 2.25rem) 2rem; }
+.preview-content { min-width: 0; }
+.preview-content > h1 { margin: 0 0 1.1rem; font: 700 1.85rem/1.4 var(--font-title); }
+.preview-empty { color: var(--muted); }

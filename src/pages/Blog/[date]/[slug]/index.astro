@@ -4,12 +4,14 @@ import type { InferGetStaticPropsType } from 'astro';
 import BlogLayout from '../../../../features/blog/BlogLayout.astro';
 import PostArticle from '../../../../features/blog/components/PostArticle.astro';
 import { getPostRoutes } from '../../../../features/blog/content';
+import { legacyBlogRedirect } from '../../../../features/blog/endpoints';
 import 'katex/dist/katex.min.css';
 
 export const getStaticPaths = getPostRoutes;
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
-const { entry } = Astro.props;
+const { entry, isRedirect } = Astro.props;
+if (isRedirect) return legacyBlogRedirect(entry.data.permalink);
 const { Content, headings } = await render(entry);
 const post = entry.data;
 ---

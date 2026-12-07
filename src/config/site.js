@@ -48,6 +48,11 @@ export function canonicalPostPermalink(permalink) {
 }
 
 /** @param {string} permalink */
+export function postPermalinkKey(permalink) {
+  return canonicalPostPermalink(permalink).normalize('NFC').toLowerCase();
+}
+
+/** @param {string} permalink */
 export function legacyPostPermalink(permalink) {
   return permalink.replace(/\/$/, '.html');
 }

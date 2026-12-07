@@ -1,7 +1,7 @@
 ---
 permalink: /Blog/2026-07-15/decomposition.html
-title: "图层分解：1. 从 qwen-image-layered 开始"
-categories: [学习]
+title: "图层分解：1. 从 Qwen-Image-Layered 开始"
+categories: [ 学习 ]
 summary: "从 Qwen-image-layered 出发。对图层分解方向的总结与思考。"
 cover_position: "50% 50%"
 slug: "\"decomposition\""
@@ -108,6 +108,3 @@ LayerD 类的迭代方法可能更适合。或者是从用户接入的角度思�
 ---
 ### 3.2.3 图层分解任务中文本条件的作用
 qwen 对 text prompt 不敏感，改变几乎无作用。单纯的图层分解任务和传统的文生图不同，输入图像是主要的信息来源，文本只是普通的描述，相当于被边缘化了。最新的论文也很少探讨这个问题，如 [[2605.11818v1] RevealLayer: Disentangling Hidden and Visible Layers via Occlusion-Aware Image Decomposition](https://arxiv.org/abs/2605.11818v1)，将文本条件固定为“Decompose the image into foreground and background”。
-
-图像到图层并不是唯一确定的逆问题；样本相关、图层相关的语义条件可以消除分层粒度、对象归属和遮挡补全上的歧义。现有方法虽然保留文本接口
-

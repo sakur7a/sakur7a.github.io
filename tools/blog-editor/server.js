@@ -1,0 +1,122 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import config from '../../astro.config.mjs';
+import { POSTS_DIRECTORY } from '../../src/config/content.js';
+import { createPostStore, fail } from './posts.js';
+
+const project = fileURLToPath(new URL('../../', import.meta.url));
+const images = '/Blog/assets/images/';
+const katex = path.join(path.dirname(fileURLToPath(import.meta.resolve('katex/package.json'))), 'dist');
+const styleDirectory = path.join(project, 'src/features/blog/styles');
+const files = {
+  '/': [path.join(import.meta.dirname, 'index.html'), 'text/html; charset=utf-8'],
+  '/editor.js': [path.join(import.meta.dirname, 'editor.js'), 'text/javascript; charset=utf-8'],
+  '/editor-content.js': [path.join(project, 'src/config/content.js'), 'text/javascript; charset=utf-8'],
+  '/editor.css': [path.join(import.meta.dirname, 'editor.css'), 'text/css; charset=utf-8'],
+  '/preview.css': [path.join(import.meta.dirname, 'preview.css'), 'text/css; charset=utf-8'],
+  '/preview-shell.css': [path.join(styleDirectory, 'shell.css'), 'text/css; charset=utf-8'],
+  '/preview-article.css': [path.join(styleDirectory, 'article.css'), 'text/css; charset=utf-8'],
+  '/preview-callouts.css': [path.join(styleDirectory, 'code-and-callouts.css'), 'text/css; charset=utf-8'],
+  '/katex.css': [path.join(katex, 'katex.min.css'), 'text/css; charset=utf-8'],
+};
+const imageTypes = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.svg': 'image/svg+xml' };
+
+function send(response, status, body, contentType = 'application/json; charset=utf-8') {
+  response.writeHead(status, { 'Content-Type': contentType });
+  response.end(contentType.startsWith('application/json') ? JSON.stringify(body) : body);
+}
+
+function serveFile(response, filename, contentType) {
+  send(response, 200, fs.readFileSync(filename), contentType);
+}
+
+async function readJson(request, origin) {
+  if (request.headers.origin !== origin) fail(403, '请从博客编辑器页面操作。');
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) fail(415, '请求格式无效。');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > 2 * 1024 * 1024) {
+      request.resume();
+      fail(413, '文章超过 2 MB。');
+    }
+    chunks.push(chunk);
+  }
+  let data;
+  try { data = JSON.parse(Buffer.concat(chunks)); } catch { fail(400, '无法读取请求。'); }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) fail(400, '请求格式无效。');
+  return data;
+}
+
+function serveImage(response, pathname) {
+  const root = fs.realpathSync(path.join(project, 'public', images));
+  const file = path.resolve(root, decodeURIComponent(pathname.slice(images.length)));
+  const type = imageTypes[path.extname(file).toLowerCase()];
+  if (!Object.hasOwn(imageTypes, path.extname(file).toLowerCase()) || !fs.existsSync(file)) fail(404, '找不到图片。');
+  const real = fs.realpathSync(file);
+  const relative = path.relative(root, real);
+  if (path.isAbsolute(relative) || relative === '..' || relative.startsWith('..' + path.sep) || !fs.statSync(real).isFile()) fail(404, '找不到图片。');
+  response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  serveFile(response, real, type);
+}
+
+export async function startEditor({ port = 4318, postsDirectory = path.join(project, POSTS_DIRECTORY), trashDirectory } = {}) {
+  const store = createPostStore(postsDirectory, trashDirectory);
+  const markdown = config.markdown;
+  const renderer = await markdown.processor.createRenderer(markdown);
+  const server = http.createServer(async (request, response) => {
+    const host = '127.0.0.1:' + server.address().port;
+    const origin = 'http://' + host;
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    try {
+      if (request.headers.host !== host) fail(403, '请使用本地编辑器地址。');
+      const url = new URL(request.url, origin);
+      if (request.method === 'GET') {
+        if (url.pathname === '/api/posts') return send(response, 200, { ...store.list(), trash: store.listTrash() });
+        if (url.pathname === '/api/post') return send(response, 200, store.get(url.searchParams.get('file')));
+        if (Object.hasOwn(files, url.pathname)) return serveFile(response, ...files[url.pathname]);
+        if (url.pathname.startsWith(images)) return serveImage(response, url.pathname);
+        if (/^\/fonts\/KaTeX_[\w-]+\.woff2?$/.test(url.pathname)) {
+          return serveFile(response, path.join(katex, url.pathname), url.pathname.endsWith('2') ? 'font/woff2' : 'font/woff');
+        }
+      }
+      if (request.method === 'POST' && ['/api/post', '/api/preview', '/api/trash', '/api/restore'].includes(url.pathname)) {
+        const payload = await readJson(request, origin);
+        if (url.pathname === '/api/post') return send(response, 200, store.save(payload));
+        if (url.pathname === '/api/trash') return send(response, 200, { trash: store.remove(payload) });
+        if (url.pathname === '/api/restore') return send(response, 200, { post: store.restore(payload), trash: store.listTrash() });
+        if (typeof payload.body !== 'string') fail(400, '正文格式无效。');
+        const result = await renderer.render(payload.body, {
+          frontmatter: { permalink: payload.permalink, previous_permalinks: payload.previousPermalinks },
+        });
+        return send(response, 200, { html: result.code });
+      }
+      fail(404, '页面不存在。');
+    } catch (error) {
+      const status = error.status ?? (error.code === 'ENOENT' ? 404 : 500);
+      if (status === 500) console.error(error);
+      send(response, status, { message: error.status ? error.message : '读取或保存失败，请查看终端。' });
+    }
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', resolve);
+  });
+  return server;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const desktop = process.argv.includes('--desktop');
+  const server = await startEditor({ port: desktop ? 0 : 4318 });
+  const url = 'http://127.0.0.1:' + server.address().port + '/';
+  console.log(desktop ? url : 'Sakura 写作台  ' + url);
+  if (desktop) {
+    process.stdin.resume();
+    process.stdin.once('end', () => server.close());
+  }
+}

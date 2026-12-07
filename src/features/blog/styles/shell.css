@@ -179,9 +179,9 @@ a.blog-wordmark:hover {
   white-space: nowrap;
 }
 
-.blog-nav a:hover,
 .blog-nav a[aria-current="page"] {
-  text-decoration: underline;
+  color: var(--heading);
+  font-weight: 700;
 }
 
 .blog-header-home .search-link {

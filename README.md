@@ -39,6 +39,12 @@ Published dates use Asia/Shanghai. Article links use `/Blog/YYYY-MM-DD/slug/`. A
 
 ## Write a post by hand
 
+On Windows, run `npm run blog:desktop` to install the local writing desk and create Desktop and Start menu shortcuts. The app uses the existing Node.js project and the Windows WebView2 Runtime. The browser version is also available via `npm run blog:editor` at `http://127.0.0.1:4318/`.
+
+Enter a title and write Markdown. The writing desk generates front matter and saves to `_posts/`. Preview uses the site's Markdown renderer. Open **文章设置** to edit the URL suffix or move a post to **回收站**. Saved URL changes keep the file and add redirects for older links. Deleted Markdown moves to the local `.blog-editor-trash/` directory and can be restored in the app. After a normal GitHub Pages deployment, the public site reflects the new URLs and deleted posts.
+
+In **文章设置**, **封面地址** sets the image used in link previews. **在正文前显示封面** also shows it between the article header and body. The switch is off by default. For handwritten Markdown, set `show_cover: true` next to `cover` to enable it.
+
 Create `_posts/2026-11-18-my-post.md` with Markdown and YAML front matter.
 
 ```markdown
@@ -56,6 +62,8 @@ Write the article here.
 `date` and `slug` define the permalink. This example builds to `/Blog/2026-11-18/my-post/`. An explicit `permalink` can retain the publication date and slug from an existing address. The default category is `随笔`. `summary` and cover metadata are optional. Add images under `public/Blog/assets/images/` and link to them using standard Markdown with a `/Blog/assets/images/…` URL.
 
 Untagged code fences receive basic highlighting for numbers, operators, literals, and comments. Use a language tag for language-specific highlighting or `text` for plain preformatted text.
+
+Use `> [!note] 标题` for a callout. Keep every line of the callout prefixed with `>`, including blank lines and the opening and closing `$$` of a display equation.
 
 Run `npm run build` and commit the Markdown file and any images. The article goes through the same rendering, archive, search, feed, and sitemap pipeline as other posts.
 

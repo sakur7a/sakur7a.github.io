@@ -10,8 +10,8 @@ const posts = await getPosts();
 <BlogLayout title="搜索" canonicalPath={blogPaths.searchPage} noindex>
   <header class="article-heading"><h1>搜索文章</h1></header>
   <form class="search-form" id="blog-search" role="search" action={blogPaths.searchPage} hidden>
-    <label class="visually-hidden" for="search-query">搜索标题或摘要</label>
-    <input id="search-query" name="q" type="search" placeholder="搜索标题或摘要" autocomplete="off" />
+    <label class="visually-hidden" for="search-query">搜索标题或正文开头</label>
+    <input id="search-query" name="q" type="search" placeholder="搜索标题或正文开头" autocomplete="off" />
     <button type="submit">搜索</button>
   </form>
   <p class="search-status" id="search-status" role="status"></p>

@@ -18,11 +18,14 @@ const posts = defineCollection({
   loader: glob({ base: `./${POSTS_DIRECTORY}`, pattern: '*.md', generateId: ({ entry }) => entry.replace(/\.md$/, '') }),
   schema: metadata.extend({
     title: z.string().optional(),
+    show_cover: z.boolean().default(false),
     date: z.union([z.string(), z.date()]).refine(value => Number.isFinite(new Date(value).getTime()), 'Invalid publication date'),
     slug: z.string(),
     categories: z.union([z.array(z.string()), z.string()]).default(['随笔'])
       .transform(value => Array.isArray(value) ? value : [value]),
     permalink: z.string().regex(postPermalinkPattern).optional(),
+    previous_permalinks: z.array(z.string().regex(postPermalinkPattern)).default([])
+      .transform(urls => [...new Set(urls.map(canonicalPostPermalink))]),
   }).refine(data => data.permalink || postSlugPattern.test(data.slug), {
     path: ['slug'],
     message: 'Use a slug made of letters or numbers separated by hyphens, or supply an explicit permalink',
