@@ -4,9 +4,9 @@ import SiteDocument from '../../shared/SiteDocument.astro';
 import { isoDate, type SiteDate } from '../../shared/dates';
 import { blog } from './config';
 import BlogNavigation from './components/BlogNavigation.astro';
-import '@fontsource-variable/inter';
-import '@fontsource/noto-serif-sc/700.css';
-import './styles/index.css';
+import { titleFontStyles } from './title-fonts';
+import mathStylesheet from 'katex/dist/katex.min.css?url';
+import styles from './styles/index.css?inline';
 
 interface Props {
   title?: string;
@@ -15,6 +15,8 @@ interface Props {
   date?: SiteDate;
   noindex?: boolean;
   canonicalPath?: string;
+  headings?: readonly string[];
+  hasMath?: boolean;
 }
 
 const {
@@ -23,6 +25,8 @@ const {
   image,
   date,
   noindex = false,
+  headings = [],
+  hasMath = false,
   canonicalPath = Astro.url.pathname === BLOG_PREFIX ? BLOG_ROOT : Astro.url.pathname,
 } = Astro.props;
 const home = canonicalPath === BLOG_ROOT;
@@ -32,6 +36,9 @@ const pageTitle = home ? blog.title : `${title} | ${blog.title}`;
 <SiteDocument lang="zh-CN" title={pageTitle} description={summary} canonicalPath={canonicalPath} defaultTheme="dark">
   <Fragment slot="metadata">
     <link rel="icon" href={`${BLOG_ASSETS}/images/site/favicon.png`} type="image/png" sizes="64x64" />
+    <style is:inline data-blog-styles set:html={styles}></style>
+    <style is:inline data-blog-title-fonts set:html={titleFontStyles([blog.title, title, ...headings])}></style>
+    {hasMath && <link rel="stylesheet" href={mathStylesheet} />}
     <meta property="og:title" content={home ? pageTitle : title} />
     <meta property="og:description" content={summary} />
     <meta property="og:url" content={new URL(canonicalPath, SITE_ORIGIN).href} />
@@ -54,7 +61,11 @@ const pageTitle = home ? blog.title : `${title} | ${blog.title}`;
   </footer>
 
   <script>
-    import { mountBlog } from './client/index.js';
-    mountBlog();
+    import { bindThemeToggle } from '../../shared/theme-toggle.js';
+    const toggle = document.getElementById('J_theme_toggle');
+    if (toggle) {
+      bindThemeToggle(toggle, { toLight: 'Switch to light mode', toDark: 'Switch to dark mode' });
+      toggle.hidden = false;
+    }
   </script>
 </SiteDocument>

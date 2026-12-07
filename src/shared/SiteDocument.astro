@@ -1,5 +1,6 @@
 ---
 import { SITE_ORIGIN } from '../config/site.js';
+import themeBootstrap from '../../public/assets/js/theme.js?raw';
 
 interface Props {
   lang: 'en' | 'zh-CN';
@@ -27,7 +28,7 @@ const {
     <meta name="description" content={description} />
     <link rel="canonical" href={new URL(canonicalPath, SITE_ORIGIN).href} />
     <slot name="metadata" />
-    <script is:inline src="/assets/js/theme.js"></script>
+    <script is:inline set:html={themeBootstrap}></script>
   </head>
   <body>
     <slot />

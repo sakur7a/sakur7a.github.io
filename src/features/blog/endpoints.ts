@@ -4,7 +4,7 @@ import { dateLabel, isoDate } from '../../shared/dates';
 import { blog } from './config';
 import { getPosts, getPublishedEntries } from './content';
 import type { SearchEntry } from './search-index';
-import { extractSearchText } from './search-text';
+import { getPostText } from './search-text';
 
 const xmlEntities: Record<string, string> = {
   '&': '&amp;',
@@ -83,14 +83,18 @@ export async function feedResponse() {
 
 export async function searchResponse() {
   const posts = await getPosts();
-  const entries: SearchEntry[] = posts.map(({ data, rendered }) => ({
-    title: data.title,
-    url: data.permalink,
-    date: dateLabel(data.date),
-    summary: data.summary || '',
-    categories: data.categories,
-    ...extractSearchText(rendered?.html),
-  }));
+  const entries: SearchEntry[] = posts.map(({ data, rendered }) => {
+    const { headings, passages } = getPostText(rendered);
+    return {
+      title: data.title,
+      url: data.permalink,
+      date: dateLabel(data.date),
+      summary: data.summary || '',
+      categories: data.categories,
+      headings,
+      passages,
+    };
+  });
   return Response.json(entries);
 }
 

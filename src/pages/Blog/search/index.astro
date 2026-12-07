@@ -7,7 +7,7 @@ import { getPosts } from '../../../features/blog/content';
 const posts = await getPosts();
 ---
 
-<BlogLayout title="搜索" canonicalPath={blogPaths.searchPage} noindex>
+<BlogLayout title="搜索" canonicalPath={blogPaths.searchPage} headings={['搜索文章', ...posts.map(({ data }) => data.title)]} noindex>
   <header class="article-heading"><h1>搜索文章</h1></header>
   <form class="search-form" id="blog-search" role="search" action={blogPaths.searchPage} hidden>
     <label class="visually-hidden" for="search-query">搜索标题、分类或正文</label>

@@ -5,7 +5,7 @@ import BlogLayout from '../../../../features/blog/BlogLayout.astro';
 import PostArticle from '../../../../features/blog/components/PostArticle.astro';
 import { getPostRoutes } from '../../../../features/blog/content';
 import { legacyBlogRedirect } from '../../../../features/blog/endpoints';
-import 'katex/dist/katex.min.css';
+import { hasMathMarkup } from '../../../../features/blog/math-markup.js';
 
 export const getStaticPaths = getPostRoutes;
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
@@ -22,6 +22,8 @@ const post = entry.data;
   image={post.cover || post.header_image}
   date={post.date}
   canonicalPath={post.permalink}
+  headings={headings.map(heading => heading.text)}
+  hasMath={hasMathMarkup(entry.rendered?.html)}
 >
   <PostArticle post={post} headings={headings}><Content /></PostArticle>
 </BlogLayout>

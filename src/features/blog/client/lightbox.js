@@ -1,80 +1,108 @@
-import { BLOG_ASSETS } from "../../../config/site.js";
+import { BLOG_ASSETS } from '../../../config/site.js';
+
+const vendorBase = `${BLOG_ASSETS}/vendor/photoswipe/`;
+const assetLoads = new Map();
+
+function loadAsset(file) {
+  if (!assetLoads.has(file)) {
+    const pending = new Promise((resolve, reject) => {
+      const asset = document.createElement(file.endsWith('.css') ? 'link' : 'script');
+      if (asset instanceof HTMLLinkElement) {
+        asset.rel = 'stylesheet';
+        asset.href = vendorBase + file;
+      } else {
+        asset.src = vendorBase + file;
+      }
+      asset.onload = resolve;
+      asset.onerror = () => {
+        asset.remove();
+        reject(new Error(`Could not load ${file}`));
+      };
+      document.head.append(asset);
+    }).catch(error => {
+      assetLoads.delete(file);
+      throw error;
+    });
+    assetLoads.set(file, pending);
+  }
+  return assetLoads.get(file);
+}
+
+function createViewer(gallery, imageSelector) {
+  const lightbox = new window.PhotoSwipeLightbox({
+    gallery,
+    children: imageSelector,
+    pswpModule: window.PhotoSwipe,
+    bgOpacity: 0.92,
+    padding: { top: 44, bottom: 24, left: 16, right: 16 },
+  });
+
+  lightbox.addFilter('domItemData', (data, image) => {
+    if (!image) return data;
+    data.src = image.getAttribute('data-pswp-src') || image.currentSrc || image.src;
+    data.w = Number(image.getAttribute('data-pswp-width')) || image.naturalWidth || Number(image.getAttribute('width')) || window.innerWidth;
+    data.h = Number(image.getAttribute('data-pswp-height')) || image.naturalHeight || Number(image.getAttribute('height')) || window.innerHeight;
+    data.msrc = image.currentSrc || image.src;
+    return data;
+  });
+
+  lightbox.on('uiRegister', () => {
+    const viewer = lightbox.pswp;
+    viewer.ui.registerElement({
+      name: 'custom-caption',
+      order: 9,
+      isButton: false,
+      appendTo: 'root',
+      onInit(element) {
+        viewer.on('change', () => {
+          const alt = viewer.currSlide.data.element?.getAttribute('alt');
+          element.replaceChildren();
+          if (!alt) return;
+          const caption = document.createElement('div');
+          caption.className = 'pswp-caption';
+          caption.textContent = alt;
+          element.append(caption);
+        });
+      },
+    });
+  });
+
+  return lightbox;
+}
 
 export function mountImageLightbox() {
-  const gallery = document.querySelector("#post-content");
-  const imageSelector = "img:not(.emoji, .no-zoom)";
-  const zoomImgs = Array.from(gallery?.querySelectorAll(imageSelector) ?? []);
-  if (!zoomImgs.length) return;
+  const gallery = document.querySelector('#post-content');
+  const imageSelector = 'img:not(.emoji, .no-zoom)';
+  const images = Array.from(gallery?.querySelectorAll(imageSelector) ?? []);
+  if (!images.length) return;
 
-  const vendorBase = `${BLOG_ASSETS}/vendor/photoswipe/`;
+  let viewerPromise;
+  let request = 0;
+  gallery.addEventListener('click', async event => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      || window.pswp || !(event.target instanceof Element)) return;
 
-  function loadCSS(href) {
-    var link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = href;
-    document.head.appendChild(link);
-  }
+    const original = event.target.closest('.post-image-original');
+    const image = original ? original.previousElementSibling : event.target.closest(imageSelector);
+    const index = images.indexOf(image);
+    if (index < 0) return;
 
-  function loadScript(src, callback) {
-    var script = document.createElement("script");
-    script.src = src;
-    script.onload = callback;
-    document.body.appendChild(script);
-  }
-
-  loadCSS(vendorBase + "photoswipe.css");
-
-  loadScript(vendorBase + "photoswipe.umd.min.js", function () {
-    loadScript(vendorBase + "photoswipe-lightbox.umd.min.js", function () {
-      var lightbox = new window.PhotoSwipeLightbox({
-        gallery,
-        children: imageSelector,
-        pswpModule: window.PhotoSwipe,
-        bgOpacity: 0.92,
-        padding: { top: 44, bottom: 24, left: 16, right: 16 }
-      });
-
-      lightbox.addFilter("domItemData", function (itemData, element) {
-        if (!element) return itemData;
-        itemData.src = element.getAttribute("data-pswp-src") || element.currentSrc || element.src;
-        itemData.w = element.naturalWidth || window.innerWidth;
-        itemData.h = element.naturalHeight || window.innerHeight;
-        itemData.msrc = element.src;
-        return itemData;
-      });
-
-      lightbox.on("uiRegister", function () {
-        lightbox.pswp.ui.registerElement({
-          name: "custom-caption",
-          order: 9,
-          isButton: false,
-          appendTo: "root",
-          html: "",
-          onInit: function (el, pswp) {
-            pswp.on("change", function () {
-              var curr = pswp.currSlide.data.element;
-              var alt = curr ? (curr.getAttribute("alt") || "") : "";
-              el.replaceChildren();
-              if (alt) {
-                const caption = document.createElement("div");
-                caption.className = "pswp-caption";
-                caption.textContent = alt;
-                el.appendChild(caption);
-              }
-            });
-          }
+    event.preventDefault();
+    const current = ++request;
+    const pointer = !original && (event.clientX || event.clientY) ? { x: event.clientX, y: event.clientY } : null;
+    try {
+      viewerPromise ??= Promise.all(['photoswipe.css', 'photoswipe.umd.min.js', 'photoswipe-lightbox.umd.min.js'].map(loadAsset))
+        .then(() => createViewer(gallery, imageSelector))
+        .catch(error => {
+          viewerPromise = undefined;
+          throw error;
         });
-      });
-
-      lightbox.init();
-      gallery.querySelectorAll(".post-image-original").forEach(link => {
-        const index = zoomImgs.indexOf(link.previousElementSibling);
-        if (index < 0) return;
-        link.addEventListener("click", event => {
-          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-          if (lightbox.loadAndOpen(index)) event.preventDefault();
-        });
-      });
-    });
+      const lightbox = await viewerPromise;
+      if (current === request) lightbox.loadAndOpen(index, { gallery }, pointer);
+    } catch {
+      if (current !== request) return;
+      const fallback = event.target.closest('a[href]')?.href || image.getAttribute('data-pswp-src') || image.currentSrc || image.src;
+      window.location.assign(fallback);
+    }
   });
 }

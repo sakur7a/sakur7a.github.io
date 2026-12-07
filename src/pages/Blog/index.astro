@@ -6,6 +6,6 @@ import { getPosts } from '../../features/blog/content';
 const posts = (await getPosts()).filter(post => !post.data.categories.includes('moments'));
 ---
 
-<BlogLayout>
+<BlogLayout headings={posts.map(({ data }) => data.title)}>
   <PostList posts={posts} />
 </BlogLayout>

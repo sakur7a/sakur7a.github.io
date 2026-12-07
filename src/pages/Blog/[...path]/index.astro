@@ -5,13 +5,13 @@ import { pagePermalink } from '../../../config/site.js';
 import BlogLayout from '../../../features/blog/BlogLayout.astro';
 import BlogPage from '../../../features/blog/components/BlogPage.astro';
 import { getPageRoutes } from '../../../features/blog/content';
-import 'katex/dist/katex.min.css';
+import { hasMathMarkup } from '../../../features/blog/math-markup.js';
 
 export const getStaticPaths = getPageRoutes;
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
 const { entry } = Astro.props;
-const { Content } = await render(entry);
+const { Content, headings } = await render(entry);
 const data = entry.data;
 ---
 
@@ -20,6 +20,8 @@ const data = entry.data;
   summary={data.summary}
   image={data.cover || data.header_image}
   canonicalPath={pagePermalink(entry.id)}
+  headings={headings.map(heading => heading.text)}
+  hasMath={hasMathMarkup(entry.rendered?.html)}
 >
   <BlogPage title={data.title}><Content /></BlogPage>
 </BlogLayout>

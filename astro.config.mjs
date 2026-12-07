@@ -6,10 +6,13 @@ import { SITE_ORIGIN } from './src/config/site.js';
 import { mathHandlers, rehypeCompatibility, remarkDefaultCodeLanguage } from './src/features/blog/markdown.js';
 import { withStaticMath } from './src/features/blog/math-markup.js';
 import genericCode from './src/features/blog/generic-code.tmLanguage.json' with { type: 'json' };
+import subsetTitleFonts from './scripts/site/subset-title-fonts.js';
+import resizeBlogImages from './scripts/site/resize-blog-images.js';
 
 export default defineConfig({
   site: SITE_ORIGIN,
   output: 'static',
+  integrations: [subsetTitleFonts(), resizeBlogImages()],
   build: { format: 'preserve' },
   trailingSlash: 'ignore',
   compressHTML: false,

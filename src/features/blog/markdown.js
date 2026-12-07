@@ -1,40 +1,10 @@
-import { fromHtml } from 'hast-util-from-html';
 import legacy from './legacy-headings.json' with { type: 'json' };
 import { legacyPostPermalink } from '../../config/site.js';
-import { formatBodyImage, originalImageLinkClass } from './body-images.js';
+import { POSTS_DIRECTORY } from '../../config/content.js';
+import { formatBodyImages } from './body-images.js';
 
 export const textOf = node => node.value ?? (node.children || []).map(textOf).join('');
 const normalized = text => text.replace(/\s+/g, ' ').trim();
-
-const previewBlocks = new Set(['p', 'ul', 'ol', 'blockquote']);
-const previewExcludedTags = new Set(['pre', 'table', 'script', 'style', 'template', 'annotation']);
-
-function previewText(node) {
-  if (node.type === 'text') return node.value;
-  if (node.type !== 'element' || previewExcludedTags.has(node.tagName) || node.properties.ariaHidden === 'true') return '';
-  if (node.properties.className?.includes(originalImageLinkClass)) return '';
-  if (node.tagName === 'br') return ' ';
-  const text = node.children.map(previewText).join('');
-  return node.tagName === 'li' || previewBlocks.has(node.tagName) ? ` ${text} ` : text;
-}
-
-export function postExcerpt(html = '') {
-  const limit = 480;
-  const { children } = fromHtml(html, { fragment: true });
-  const paragraphs = [];
-  let length = 0;
-  for (const node of children) {
-    if (node.type !== 'element' || !(previewBlocks.has(node.tagName) || node.properties.role === 'note')) continue;
-    const text = normalized(previewText(node));
-    if (!text) continue;
-    paragraphs.push(text);
-    length += text.length + 1;
-    if (length > limit) break;
-  }
-  const text = paragraphs.join(' ');
-  const characters = Array.from(text);
-  return characters.length > limit ? `${characters.slice(0, limit).join('').trimEnd()}…` : text;
-}
 
 export const mathHandlers = {
   math: (_state, node) => ({ type: 'element', tagName: 'div', properties: { className: ['math-display'] }, children: [{ type: 'text', value: `\\[${node.value}\\]` }] }),
@@ -87,12 +57,12 @@ export function rehypeCompatibility() {
     const routes = [...(Array.isArray(previous) ? previous : []), permalink];
     const headings = routes.map(route => typeof route === 'string' && legacy[legacyPostPermalink(route)]).find(Boolean) || [];
     const used = new Set();
-    const bodyImages = [];
+    const images = [];
     function walk(parent) {
       for (let index = 0; index < (parent.children || []).length; index++) {
         const node = parent.children[index];
         if (node.type !== 'element') continue;
-        if (node.tagName === 'p') bodyImages.push(formatBodyImage(node));
+        if (node.tagName === 'img') images.push({ image: node, paragraph: parent.tagName === 'p' ? parent : undefined });
         if (node.tagName === 'blockquote') formatCallout(node);
         if (/^h[1-6]$/.test(node.tagName)) {
           node.properties.tabIndex = -1;
@@ -120,6 +90,7 @@ export function rehypeCompatibility() {
       }
     }
     walk(tree);
-    await Promise.all(bodyImages);
+    const isPost = file.path?.split(/[\\/]/).at(-2) === POSTS_DIRECTORY;
+    await formatBodyImages(images, isPost);
   };
 }

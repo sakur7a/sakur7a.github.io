@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSearchIndex } from '../src/features/blog/search-index.ts';
-import { extractSearchText } from '../src/features/blog/search-text.ts';
+import { getPostText } from '../src/features/blog/search-text.ts';
 
 function entry(url, fields = {}) {
   return {
@@ -58,11 +58,15 @@ test('snippet shows the original spelling around a full-text hit', () => {
 });
 
 test('search text preserves visible headings, body, code and image alt text', () => {
-  const output = extractSearchText(`<h2>二、<em>方法</em></h2><p>读 <strong>论文</strong>。</p>
+  const rendered = { html: `<h2>二、<em>方法</em></h2><p>读 <strong>论文</strong>。</p>
     <table><tr><td>值</td></tr></table><pre><code>printf("example");</code></pre>
     <p><img alt="流程图"><a class="post-image-original" href="image">查看原图</a></p>
     <p><span aria-hidden="true">隐藏文本</span><span data-latex="x+y"><span>排版副本</span></span></p>
-    <script>表外信息</script>`);
+    <script>表外信息</script>` };
+  const output = getPostText(rendered);
+  assert.equal(output.excerpt, '读 论文。 排版副本');
   assert.deepEqual(output.headings, ['二、方法']);
   assert.deepEqual(output.passages, ['读 论文。', '值', 'printf("example");', '流程图', 'x+y']);
+  assert.strictEqual(getPostText(rendered), output);
+  assert.deepEqual(getPostText({ html: '<p>更新后的正文</p>' }).passages, ['更新后的正文']);
 });

@@ -8,7 +8,7 @@ const posts = await getPosts();
 const groups = getArchiveGroups(posts);
 ---
 
-<BlogLayout title="Archive" canonicalPath={blogPaths.archive}>
+<BlogLayout title="Archive" canonicalPath={blogPaths.archive} headings={groups.map(group => group.name)}>
   <header class="article-heading archive-heading">
     <h1 lang="en">Archive</h1>
     <p>{posts.length} 篇文章</p>

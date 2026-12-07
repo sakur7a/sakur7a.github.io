@@ -10,7 +10,7 @@ interface Props {
 const { withinBlog = false } = Astro.props;
 ---
 
-<BlogLayout title="404" noindex>
+<BlogLayout title="404" headings={['页面不存在']} noindex>
   <BlogPage title="页面不存在">
     <p>{withinBlog ? <a href={BLOG_ROOT}>返回博客</a> : <><a href="/">主页</a> · <a href={BLOG_ROOT}>博客</a></>}</p>
   </BlogPage>

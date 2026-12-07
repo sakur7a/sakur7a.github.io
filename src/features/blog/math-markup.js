@@ -3,6 +3,10 @@ import { fromHtml } from 'hast-util-from-html';
 import { toHtml } from 'hast-util-to-html';
 import { textOf } from './markdown.js';
 
+export function hasMathMarkup(html = '') {
+  return /class="(?:[^"]*\s)?(?:math-inline|math-display|katex|katex-display|katex-error)(?=[\s"])/.test(html);
+}
+
 export function renderFormula(source, displayMode = false) {
   return katex.renderToString(source, {
     displayMode,

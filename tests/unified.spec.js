@@ -49,9 +49,13 @@ test('retained posts keep their heading anchors, images, tables and formulas', a
     const headings = await content.locator('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]').evaluateAll(nodes => nodes.map(node => ({ level: Number(node.tagName[1]), id: node.id })));
     const originalHeadings = post.headings.filter(({ id }) => id !== 'post-toc-title');
     expect(headings, post.url).toEqual(originalHeadings.map(({ level, id }) => ({ level, id })));
-    const images = await content.locator('img').evaluateAll(nodes => nodes.map(node => decodeURIComponent(node.getAttribute('src'))));
+    const imageElements = content.locator('img');
+    const images = await imageElements.evaluateAll(nodes => nodes.map(node => decodeURIComponent(node.getAttribute('src'))));
     expect(images, post.url).toEqual(post.images.map(decodeURIComponent));
-    await expect.poll(() => content.locator('img').evaluateAll(nodes => nodes.every(node => node.complete && node.naturalWidth > 0)), { timeout: 15000 }).toBe(true);
+    for (const image of await imageElements.all()) {
+      if (await image.getAttribute('loading') === 'lazy') await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth > 0), { timeout: 15000 }).toBe(true);
+    }
     expect(await page.locator('table').count(), post.url).toBe(post.tables);
     if (post.formulas.length) {
       const equations = content.locator('.math-display[data-latex]');
@@ -115,15 +119,52 @@ test('the retired Moments page and notes are no longer public', async ({ page, r
   }
 });
 
-test('article images open in the existing lightbox', async ({ page }) => {
+test('article images reserve space, choose responsive sources and defer later images', async ({ page, isMobile }) => {
+  await page.goto('/Blog/2026-07-15/decomposition/');
+  const images = page.locator('#post-content img');
+  const first = images.first();
+  await expect(first).not.toHaveAttribute('loading', 'lazy');
+  await expect(first).toHaveAttribute('width', '1614');
+  await expect(first).toHaveAttribute('srcset', /blog-image-480w-.* 480w, .*blog-image-840w-.* 840w/);
+  if (!isMobile) {
+    await expect.poll(() => first.evaluate(image => image.currentSrc)).toContain('/_astro/blog-image-');
+    await first.click();
+    await page.waitForFunction(() => window.pswp?.opener.isOpen && window.pswp.currSlide.content.element?.naturalWidth === 1614);
+    expect(await page.evaluate(() => window.pswp.currIndex)).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.pswp')).not.toBeVisible();
+  }
+  await expect(images.last()).toHaveAttribute('loading', 'lazy');
+  await expect(images.last()).toHaveAttribute('height', /^\d+$/);
+  await images.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => images.last().evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+});
+
+test('article images load the lightbox on the first unmodified click', async ({ page }) => {
+  const viewerRequests = [];
+  page.on('request', request => {
+    if (request.url().includes('/vendor/photoswipe/')) viewerRequests.push(request.url());
+  });
   await page.goto('/Blog/2026-07-16/freely/');
-  await page.waitForFunction(() => typeof PhotoSwipeLightbox !== 'undefined');
-  await page.locator('#post-content img').first().click();
+  const image = page.locator('#post-content img').first();
+  await image.click({ modifiers: ['Control'] });
+  expect(viewerRequests).toHaveLength(0);
+  await image.click();
   await expect(page.locator('.pswp')).toBeVisible();
+  expect(viewerRequests).toHaveLength(3);
   // PhotoSwipe reveals its neighboring slides when the opening animation ends.
   await expect(page.locator('.pswp__item').first()).toHaveCSS('display', 'block');
   await page.keyboard.press('Escape');
   await expect(page.locator('.pswp')).not.toBeVisible();
+});
+
+test('an article image still opens when the viewer assets fail', async ({ page }) => {
+  await page.route('**/vendor/photoswipe/photoswipe.umd.min.js', route => route.abort());
+  await page.goto('/Blog/2026-07-16/freely/');
+  const image = page.locator('#post-content img').first();
+  const source = await image.getAttribute('src');
+  await image.click();
+  await expect(page).toHaveURL(url => url.pathname === source);
 });
 
 test('untagged code gets shared highlighting and copies with an icon button', async ({ page }) => {

@@ -5,14 +5,61 @@ import { originalImageLinkClass } from './body-images.js';
 const excluded = new Set(['script', 'style', 'template', 'noscript', 'svg', 'annotation']);
 const blocks = new Set(['address', 'article', 'aside', 'blockquote', 'br', 'dd', 'div', 'dt', 'figcaption', 'figure',
   'footer', 'header', 'li', 'main', 'p', 'pre', 'section', 'td', 'th']);
+const previewBlocks = new Set(['p', 'ul', 'ol', 'blockquote']);
+const previewExcluded = new Set(['pre', 'table', 'script', 'style', 'template', 'annotation']);
+const compact = (text: string) => text.replace(/\s+/gu, ' ').trim();
 
-export function extractSearchText(html = '') {
+type RenderedPost = { html: string };
+const publishedText = new WeakMap<RenderedPost, ReturnType<typeof extractPostText>>();
+const emptyPost = { excerpt: '', headings: [] as string[], passages: [] as string[] };
+
+export function getPostText(rendered?: RenderedPost) {
+  if (!rendered) return emptyPost;
+  const existing = publishedText.get(rendered);
+  if (existing) return existing;
+
+  const text = extractPostText(fromHtml(rendered.html, { fragment: true }));
+  publishedText.set(rendered, text);
+  return text;
+}
+
+function isOriginalImageLink(className: unknown) {
+  return Array.isArray(className) && className.includes(originalImageLinkClass);
+}
+
+function previewText(node: RootContent): string {
+  if (node.type === 'text') return node.value;
+  if (node.type !== 'element' || previewExcluded.has(node.tagName) || node.properties.ariaHidden === 'true'
+      || isOriginalImageLink(node.properties.className)) return '';
+  if (node.tagName === 'br') return ' ';
+  const text = node.children.map(previewText).join('');
+  return node.tagName === 'li' || previewBlocks.has(node.tagName) ? ` ${text} ` : text;
+}
+
+function postExcerpt({ children }: Root) {
+  const limit = 480;
+  const paragraphs = [];
+  let length = 0;
+  for (const node of children) {
+    if (node.type !== 'element' || !(previewBlocks.has(node.tagName) || node.properties.role === 'note')) continue;
+    const text = compact(previewText(node));
+    if (!text) continue;
+    paragraphs.push(text);
+    length += text.length + 1;
+    if (length > limit) break;
+  }
+  const text = paragraphs.join(' ');
+  const characters = Array.from(text);
+  return characters.length > limit ? `${characters.slice(0, limit).join('').trimEnd()}…` : text;
+}
+
+function extractPostText(tree: Root) {
   const headings: string[] = [];
   const passages: string[] = [];
   let buffer = '';
 
   function flush(heading: boolean) {
-    const text = buffer.replace(/\s+/gu, ' ').trim();
+    const text = compact(buffer);
     if (text) (heading ? headings : passages).push(text);
     buffer = '';
   }
@@ -23,7 +70,7 @@ export function extractSearchText(html = '') {
     if (node.type !== 'element' || excluded.has(node.tagName)) return;
 
     const { ariaHidden, className, dataLatex, alt } = node.properties;
-    if (ariaHidden === true || ariaHidden === 'true' || (Array.isArray(className) && className.includes(originalImageLinkClass))) return;
+    if (ariaHidden === true || ariaHidden === 'true' || isOriginalImageLink(className)) return;
     const isHeading = /^h[1-6]$/.test(node.tagName);
     const isBlock = isHeading || blocks.has(node.tagName);
     if (isBlock) flush(heading);
@@ -33,7 +80,7 @@ export function extractSearchText(html = '') {
     if (isBlock) flush(heading || isHeading);
   }
 
-  visit(fromHtml(html, { fragment: true }));
+  visit(tree);
   flush(false);
-  return { headings, passages };
+  return { excerpt: postExcerpt(tree), headings, passages };
 }
