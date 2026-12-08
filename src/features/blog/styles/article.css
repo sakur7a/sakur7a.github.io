@@ -68,7 +68,21 @@
   outline-offset: -2px;
 }
 
+@media (min-width: 64rem) {
+  .post-shell {
+    --opening-image-outset: 2.5rem;
+  }
+
+  .post-shell .prose > p:first-child:has(> .post-cover:not(.post-image-portrait)) {
+    margin-inline: calc(-1 * var(--opening-image-outset));
+  }
+}
+
 @media (min-width: 76rem) {
+  .post-shell:has(> .post-toc) {
+    --opening-image-outset: 1.5rem;
+  }
+
   .post-toc {
     position: absolute;
     inset-block: 0;
