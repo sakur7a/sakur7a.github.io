@@ -15,8 +15,11 @@ test("home page shows all articles in publication order", async ({ page, request
   await expect(navigation.getByRole("link", { name: "Archive" })).toHaveAttribute("href", "/Blog/archive/");
   await expect(navigation.getByRole("link", { name: "About" })).toHaveAttribute("href", "/Blog/about/");
   await expect(navigation.getByRole("link", { name: "Search" })).toHaveAttribute("href", "/Blog/search/");
-  await expect(navigation.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/sakur7a");
+  await expect(navigation.getByRole("link", { name: "GitHub" })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "RSS" })).toHaveAttribute("href", "/Blog/feed.xml");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "Homepage", exact: true })).toHaveAttribute("href", "/");
+  await expect(footer.getByRole("link", { name: "GitHub", exact: true })).toHaveAttribute("href", "https://github.com/sakur7a");
   await expect(page).toHaveTitle("Sakura");
   await expect(page.getByRole("heading", { name: "Sakura", level: 1, exact: true })).toBeVisible();
   const favicon = "/Blog/assets/images/site/favicon.png";

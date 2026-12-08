@@ -1,4 +1,4 @@
-import { blogPaths, siteOwner } from '../../config/site.js';
+import { blogPaths } from '../../config/site.js';
 
 export const blog = {
   title: 'Sakura',
@@ -11,7 +11,6 @@ export const blog = {
   navigation: [
     { label: 'Archive', href: blogPaths.archive },
     { label: 'About', href: blogPaths.about },
-    { label: 'GitHub', href: siteOwner.github },
     { label: 'RSS', href: blogPaths.feed },
   ],
 };

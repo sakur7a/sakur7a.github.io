@@ -54,8 +54,8 @@ const pageTitle = home ? blog.title : `${title} | ${blog.title}`;
   <main class="blog-main" id="main" tabindex="-1"><slot /></main>
   <footer class="site-footer">
     <p>© {new Date().getFullYear()} {blog.title}</p>
-    <div class="footer-links">
-      <a href="/">个人主页</a>
+    <div class="footer-links" lang="en">
+      <a href="/">Homepage</a>
       <a href={siteOwner.github}>GitHub</a>
     </div>
   </footer>
