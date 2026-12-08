@@ -22,7 +22,10 @@ const outline = headings.filter(heading => heading.depth <= 4 && heading.slug);
   {outline.length > 0 && (
     <aside class="post-toc" aria-labelledby="post-toc-title">
       <details>
-        <summary id="post-toc-title">文章目录</summary>
+        <summary id="post-toc-title">
+          <span class="post-toc-title">文章目录</span>
+          <span class="post-toc-short-title">目录</span>
+        </summary>
         <nav aria-label="文章目录">
           <TocList headings={outline} />
         </nav>

@@ -284,7 +284,14 @@ test("post toc highlights the section currently being read", async ({ page, isMo
 
   if (isMobile) {
     await expect(links).toBeHidden();
-    await toc.locator("summary").click();
+    await expect(toc).toHaveCSS("position", "fixed");
+    const summary = toc.locator("summary");
+    await expect(summary.getByText("目录", { exact: true })).toBeVisible();
+    await summary.click();
+    await expect(links).toBeVisible();
+    await summary.press("Escape");
+    await expect(links).toBeHidden();
+    await summary.click();
     await toc.getByRole("link", { name: "2. tmin", exact: true }).click();
     await expect(page.getByRole("heading", { name: "2. tmin", exact: true })).toBeInViewport();
     await expect(links).toBeHidden();

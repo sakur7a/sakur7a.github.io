@@ -29,6 +29,10 @@
   border-block: 1px solid var(--line);
 }
 
+.post-toc-short-title {
+  display: none;
+}
+
 .post-toc summary {
   display: flex;
   align-items: center;
@@ -120,6 +124,50 @@
 
 .post-toc a:focus-visible {
   outline-offset: -2px;
+}
+
+@media (max-width: 47.99rem) {
+  .post-toc {
+    position: fixed;
+    z-index: 2;
+    inset-inline-start: max(0.75rem, env(safe-area-inset-left));
+    inset-block-end: max(0.75rem, env(safe-area-inset-bottom));
+    margin: 0;
+  }
+
+  .post-toc details {
+    border: 0;
+  }
+
+  .post-toc-title {
+    display: none;
+  }
+
+  .post-toc-short-title {
+    display: inline;
+  }
+
+  .post-toc summary {
+    gap: 0.45rem;
+    inline-size: fit-content;
+    padding-inline: 0.625rem;
+    border: 1px solid var(--control-line);
+    border-radius: 0.35rem;
+    background: var(--surface);
+  }
+
+  .post-toc nav {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: calc(100% + 0.5rem);
+    inline-size: min(17rem, calc(100vw - 2rem));
+    max-block-size: min(22rem, 55dvh);
+    margin: 0;
+    padding: 0.35rem;
+    border: 1px solid var(--line);
+    border-radius: 0.35rem;
+    background: var(--surface);
+  }
 }
 
 @media (min-width: 76rem) {

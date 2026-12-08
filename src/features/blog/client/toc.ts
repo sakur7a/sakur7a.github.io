@@ -4,6 +4,7 @@ export function mountTableOfContents() {
   if (!details || !nav) return;
 
   const wide = window.matchMedia('(min-width: 76rem)');
+  const narrow = window.matchMedia('(max-width: 47.99rem)');
   if (wide.matches) details.open = true;
 
   const sections = Array.from(nav.querySelectorAll('a'), link => ({
@@ -60,6 +61,17 @@ export function mountTableOfContents() {
     if (wide.matches || event.defaultPrevented || event.button !== 0
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest('a[href^="#"]')) details.open = false;
+  });
+  document.addEventListener('pointerdown', event => {
+    if (narrow.matches && details.open && event.target instanceof Node && !details.contains(event.target)) {
+      details.open = false;
+    }
+  });
+  details.addEventListener('keydown', event => {
+    if (narrow.matches && details.open && event.key === 'Escape') {
+      details.open = false;
+      details.querySelector('summary')?.focus();
+    }
   });
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
   window.addEventListener('resize', scheduleUpdate);
