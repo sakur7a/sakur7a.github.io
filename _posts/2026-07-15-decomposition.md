@@ -1,6 +1,6 @@
 ---
 permalink: /Blog/2026-07-15/decomposition.html
-title: "图层分解：1. 从 Qwen-Image-Layered 开始"
+title: "图层分解（一）：从 Qwen-Image-Layered 开始"
 categories: [ 学习 ]
 summary: "从 Qwen-image-layered 出发。对图层分解方向的总结与思考。"
 cover_position: "50% 50%"
