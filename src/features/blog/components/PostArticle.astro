@@ -3,7 +3,7 @@ import type { CollectionEntry } from 'astro:content';
 import type { MarkdownHeading } from 'astro';
 import { BLOG_ROOT } from '../../../config/site.js';
 import PostMeta from './PostMeta.astro';
-import { renderFormula } from '../math-markup.js';
+import TocList from './TocList.astro';
 
 interface Props {
   post: CollectionEntry<'posts'>['data'];
@@ -12,7 +12,6 @@ interface Props {
 
 const { post, headings } = Astro.props;
 const outline = headings.filter(heading => heading.depth <= 4 && heading.slug);
-const topLevel = Math.min(...outline.map(heading => heading.depth));
 ---
 
 <article class="post-shell">
@@ -25,15 +24,7 @@ const topLevel = Math.min(...outline.map(heading => heading.depth));
       <details>
         <summary id="post-toc-title">文章目录</summary>
         <nav aria-label="文章目录">
-          <ul>
-            {outline.map(({ slug, depth, text }) => (
-              <li style={{ '--toc-depth': depth - topLevel }}>
-                <a href={`#${encodeURIComponent(slug)}`}>{text.split(/\\\((.*?)\\\)/g).map((part, index) =>
-                  index % 2 ? <span class="math-inline" set:html={renderFormula(part)} /> : part
-                )}</a>
-              </li>
-            ))}
-          </ul>
+          <TocList headings={outline} />
         </nav>
       </details>
     </aside>

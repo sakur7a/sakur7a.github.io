@@ -1,6 +1,10 @@
 export function mountTableOfContents() {
-  const nav = document.querySelector<HTMLElement>('.post-toc nav');
-  if (!nav) return;
+  const details = document.querySelector<HTMLDetailsElement>('.post-toc details');
+  const nav = details?.querySelector('nav');
+  if (!details || !nav) return;
+
+  const wide = window.matchMedia('(min-width: 76rem)');
+  if (wide.matches) details.open = true;
 
   const sections = Array.from(nav.querySelectorAll('a'), link => ({
     link,
@@ -8,6 +12,14 @@ export function mountTableOfContents() {
   }));
   let current: HTMLAnchorElement | undefined;
   let scheduled = false;
+
+  const revealCurrent = () => {
+    if (!details.open || !current || nav.scrollHeight <= nav.clientHeight) return;
+    const viewport = nav.getBoundingClientRect();
+    const row = current.getBoundingClientRect();
+    if (row.top < viewport.top) nav.scrollTop += row.top - viewport.top;
+    else if (row.bottom > viewport.bottom) nav.scrollTop += row.bottom - viewport.bottom;
+  };
 
   function updateCurrentSection() {
     scheduled = false;
@@ -18,11 +30,16 @@ export function mountTableOfContents() {
       if (heading.getBoundingClientRect().top > readingLine) break;
       active = link;
     }
+    const pageHeight = document.documentElement.scrollHeight;
+    if (pageHeight > innerHeight && scrollY + innerHeight >= pageHeight - 2) {
+      active = sections.findLast(({ heading }) => heading)?.link;
+    }
     if (active === current) return;
 
     current?.removeAttribute('aria-current');
     active?.setAttribute('aria-current', 'location');
     current = active;
+    revealCurrent();
   }
 
   function scheduleUpdate() {
@@ -31,8 +48,23 @@ export function mountTableOfContents() {
     requestAnimationFrame(updateCurrentSection);
   }
 
+  wide.addEventListener('change', ({ matches }) => {
+    details.open = matches || nav.contains(document.activeElement);
+    scheduleUpdate();
+  });
+  details.addEventListener('toggle', () => {
+    revealCurrent();
+    scheduleUpdate();
+  });
+  nav.addEventListener('click', event => {
+    if (wide.matches || event.defaultPrevented || event.button !== 0
+      || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target instanceof Element && event.target.closest('a[href^="#"]')) details.open = false;
+  });
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
   window.addEventListener('resize', scheduleUpdate);
+  window.addEventListener('hashchange', scheduleUpdate);
   window.addEventListener('load', scheduleUpdate, { once: true });
+  document.fonts.ready.then(scheduleUpdate);
   scheduleUpdate();
 }

@@ -280,14 +280,18 @@ test("post formulas expose copy buttons for latex source", async ({ page }) => {
 test("post toc highlights the section currently being read", async ({ page, isMobile }) => {
   await page.goto(DATA_LAB_POST);
   const toc = page.locator(".post-toc");
-  await toc.locator("summary").click();
+  const links = toc.getByRole("navigation", { name: "文章目录" });
 
   if (isMobile) {
+    await expect(links).toBeHidden();
+    await toc.locator("summary").click();
     await toc.getByRole("link", { name: "2. tmin", exact: true }).click();
     await expect(page.getByRole("heading", { name: "2. tmin", exact: true })).toBeInViewport();
+    await expect(links).toBeHidden();
     return;
   }
 
+  await expect(links).toBeVisible();
   const section = page.getByRole("heading", { name: "3. isTmax", exact: true });
   await section.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 80));
   await expect(toc.getByRole("link", { name: "3. isTmax", exact: true })).toHaveAttribute("aria-current", "location");
@@ -300,6 +304,8 @@ test("post toc includes level-one sections without duplicating the post title", 
   expect(tocLabels).toContain("一、背景");
   expect(tocLabels).toContain("二、发展");
   expect(tocLabels).not.toContain(DECOMPOSITION_TITLE);
+  const nested = page.locator(".post-toc nav > ul > li > ul > li > ul > li > a");
+  await expect(nested.filter({ hasText: "3.1.1 RGBA-VAE" })).toHaveCount(1);
 });
 
 test("the reading column uses even leading and separates paragraphs with space", async ({ page }) => {
@@ -329,7 +335,7 @@ test("post toc sits to the left of the article body on wide screens", async ({ p
     await page.goto(DATA_LAB_POST);
 
     const toc = page.locator(".post-toc");
-    await toc.locator("summary").click();
+    await expect(toc.getByRole("navigation", { name: "文章目录" })).toBeVisible();
     const tocBox = await toc.boundingBox();
     const contentBox = await page.locator("#post-content").boundingBox();
     expect(tocBox).not.toBeNull();
@@ -338,6 +344,18 @@ test("post toc sits to the left of the article body on wide screens", async ({ p
     expect(tocBox.x).toBeGreaterThanOrEqual(16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+});
+
+test("desktop toc brings the final section into view at the end of the article", async ({ page, isMobile }) => {
+  test.skip(isMobile, "desktop scrollable sidebar only");
+  await page.setViewportSize({ width: 1440, height: 420 });
+  await page.goto("2026-07-15/decomposition/");
+  const nav = page.locator(".post-toc nav");
+  const last = nav.getByRole("link").last();
+  await expect(nav).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(last).toHaveAttribute("aria-current", "location");
+  await expect.poll(() => nav.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
 });
 
 test("Data Lab renders markdown tables", async ({ page }) => {
