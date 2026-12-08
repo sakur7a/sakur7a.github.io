@@ -1,14 +1,16 @@
 ---
-permalink: /Blog/2026-07-15/decomposition.html
+permalink: /Blog/2026-07-15/layer-decomposition-1/
 title: "图层分解（一）：从 Qwen-Image-Layered 开始"
 categories: [ 学习 ]
 summary: "从 Qwen-image-layered 出发。对图层分解方向的总结与思考。"
 cover_position: "50% 50%"
-slug: "\"decomposition\""
+slug: "layer-decomposition-1"
 date: "2026-07-15 01:38:26 +0800"
 source_file: "图层分解.md"
 cover: "/Blog/assets/images/posts/2026-07-15-decomposition/cover.webp"
 show_cover: true
+previous_permalinks:
+  - "/Blog/2026-07-15/decomposition/"
 ---
 
 # 一、背景
