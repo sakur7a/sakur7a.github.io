@@ -67,5 +67,9 @@ const pageTitle = home ? blog.title : `${title} | ${blog.title}`;
       bindThemeToggle(toggle, { toLight: 'Switch to light mode', toDark: 'Switch to dark mode' });
       toggle.hidden = false;
     }
+    const main = document.getElementById('main');
+    if (main?.querySelector('.math-inline, .math-display')) {
+      void import('./client/math.js').then(({ mountMath }) => mountMath(main));
+    }
   </script>
 </SiteDocument>

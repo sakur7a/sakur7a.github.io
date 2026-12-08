@@ -45,10 +45,8 @@ const topLevel = Math.min(...outline.map(heading => heading.depth));
 <script>
   import { mountCodeCopy } from '../client/code-copy.js';
   import { mountImageLightbox } from '../client/lightbox.js';
-  import { mountMath } from '../client/math.js';
   import { mountTableOfContents } from '../client/toc';
   mountCodeCopy();
   mountImageLightbox();
-  mountMath();
   mountTableOfContents();
 </script>

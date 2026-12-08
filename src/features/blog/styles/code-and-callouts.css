@@ -128,7 +128,12 @@ html[data-theme="dark"] .astro-code span {
   vertical-align: -0.14em;
 }
 
+.math-inline:not([data-math-scrollable]) {
+  scrollbar-width: none;
+}
+
 [data-math-scrollable="true"] {
+  overscroll-behavior-x: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--control-line) transparent;
 }

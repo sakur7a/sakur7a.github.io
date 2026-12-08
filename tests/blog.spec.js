@@ -226,6 +226,10 @@ test("the complement proof keeps its equations and copy controls inside one call
   await expect(proof.locator(".callout-title")).toHaveText("补码原理证明");
   await expect(proof.getByText("证毕。", { exact: true })).toBeVisible();
   await expect(proof.locator(".katex-display")).toHaveCount(10);
+  const underbrace = proof.locator("p").filter({ hasText: "这里的" }).locator(".math-inline").first();
+  await expect(underbrace).toHaveAttribute("data-math-scrollable", "false");
+  await expect(underbrace).toHaveCSS("overflow-x", "visible");
+  await expect(underbrace).not.toHaveAttribute("tabindex", "0");
 
   await page.evaluate(() => {
     window.copiedProofEquation = "";
@@ -243,6 +247,7 @@ test("the complement proof keeps its equations and copy controls inside one call
   await expect.poll(() => page.evaluate(() => window.copiedProofEquation)).toBe(equation);
 
   await page.setViewportSize({ width: 320, height: 740 });
+  await expect(underbrace).toHaveAttribute("data-math-scrollable", "false");
   const longEquation = proof.locator('.math-display[data-latex*="underbrace"]').nth(1).locator('.katex-display');
   await expect(longEquation).toHaveAttribute('data-math-scrollable', 'true');
   expect(await longEquation.evaluate(element => {

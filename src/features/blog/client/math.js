@@ -8,21 +8,29 @@ function addCopyButton(formula, latex) {
   formula.append(button);
 }
 
-export function mountMath() {
-  const content = document.getElementById('post-content');
+export function mountMath(article) {
+  const content = article.querySelector('.prose');
   if (!content) return;
-  const formulas = Array.from(document.querySelectorAll('.post-shell :is(.math-inline, .math-display > .katex-display)'));
+  const formulas = Array.from(article.querySelectorAll('.math-inline, .math-display > .katex-display'), element => ({
+    element,
+    inlineMath: element.classList.contains('math-inline') ? element.querySelector('.katex') : null,
+  }));
   if (!formulas.length) return;
 
   for (const formula of content.querySelectorAll('.math-display[data-latex]')) {
     addCopyButton(formula, formula.dataset.latex);
   }
   function updateScrollability() {
-    const overflow = formulas.map(formula => formula.clientWidth > 0 && formula.scrollWidth > formula.clientWidth + 1);
-    formulas.forEach((formula, index) => {
-      formula.dataset.mathScrollable = String(overflow[index]);
-      if (overflow[index]) formula.tabIndex = 0;
-      else formula.removeAttribute('tabindex');
+    const overflow = formulas.map(({ element, inlineMath }) => {
+      const availableWidth = element.getBoundingClientRect().width;
+      // KaTeX accents can paint slightly outside their inline box and inflate scrollWidth.
+      const mathWidth = inlineMath?.getBoundingClientRect().width ?? element.scrollWidth;
+      return availableWidth > 0 && mathWidth > availableWidth + 1;
+    });
+    formulas.forEach(({ element }, index) => {
+      element.dataset.mathScrollable = String(overflow[index]);
+      if (overflow[index]) element.tabIndex = 0;
+      else element.removeAttribute('tabindex');
     });
   }
 
@@ -31,7 +39,7 @@ export function mountMath() {
   if ('ResizeObserver' in window) {
     const observer = new ResizeObserver(updateScrollability);
     observer.observe(content);
-    const toc = document.querySelector('.post-toc nav');
+    const toc = article.querySelector('.post-toc nav');
     if (toc) observer.observe(toc);
   } else {
     window.addEventListener('resize', updateScrollability);
