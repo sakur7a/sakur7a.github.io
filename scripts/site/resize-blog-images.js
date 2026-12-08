@@ -89,8 +89,6 @@ export default function resizeBlogImages() {
           .map(async entry => {
             const file = path.join(entry.parentPath, entry.name);
             const html = await readFile(file, 'utf8');
-            const sidebarSize = html.includes('<aside class="post-toc"') ? '(min-width: 76rem) 50.5rem, ' : '';
-            const coverSizes = `${sidebarSize}(min-width: 64rem) 52.5rem, ${sizes}`;
             const replacements = await Promise.all([...html.matchAll(imageTag)].filter(([tag]) => marker.test(tag)).map(async ([tag]) => {
               const image = fromHtml(tag, { fragment: true }).children[0];
               if (image?.tagName !== 'img' || image.properties.dataBlogResize !== 'true') return [tag, tag];
@@ -104,7 +102,7 @@ export default function resizeBlogImages() {
                   const { pathname, search, hash } = original.url;
                   const source = `${pathname}${search}${hash}`.replaceAll(',', '%2C');
                   properties.srcSet = [...result.variants, `${source} ${result.width}w`].join(', ');
-                  properties.sizes = properties.className?.includes('post-cover') ? coverSizes : sizes;
+                  properties.sizes = sizes;
                   properties.dataPswpSrc = properties.src;
                   properties.dataPswpWidth = result.width;
                   properties.dataPswpHeight = result.height;
