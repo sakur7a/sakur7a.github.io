@@ -110,7 +110,7 @@
 }
 
 .prose :is(h1, h2, h3, h4, h5, h6) {
-  margin-block: 1.65em 0.45em;
+  margin-block: 1.25rem 0.55rem;
   color: var(--heading);
   font-weight: 700;
   line-height: 1.3;
@@ -121,18 +121,32 @@
   margin-block-start: 0;
 }
 
-.prose :is(h1, h2) {
+.prose :is(h1, h2, h3) {
   font-family: var(--font-title);
-  font-size: clamp(1.45rem, 1.2rem + 0.85vw, 1.9rem);
+}
+
+.prose h1 {
+  margin-block: 2.25rem 0.75rem;
+  font-size: clamp(1.65rem, 1.5rem + 0.65vw, 2rem);
+}
+
+.prose h2 {
+  margin-block: 1.65rem 0.65rem;
+  font-size: clamp(1.35rem, 1.25rem + 0.4vw, 1.6rem);
 }
 
 .prose h3 {
-  font-family: var(--font-title);
-  font-size: 1.2em;
+  margin-block: 1.35rem 0.55rem;
+  font-size: clamp(1.2rem, 1.15rem + 0.23vw, 1.35rem);
 }
 
 .prose :is(h4, h5, h6) {
   font-size: 1.05em;
+}
+
+.prose h1 + :is(h2, h3),
+.prose h2 + h3 {
+  margin-block-start: 0.55rem;
 }
 
 .prose :where(ul, ol) {
@@ -177,6 +191,14 @@
   margin-block: 1.6em;
   border: 0;
   border-block-start: 1px solid var(--line);
+}
+
+.prose hr:has(+ :is(h1, h2, h3)) {
+  margin-block-end: 1.2rem;
+}
+
+.prose hr + :is(h1, h2, h3) {
+  margin-block-start: 0;
 }
 
 .prose figure {
