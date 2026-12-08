@@ -50,7 +50,7 @@ test('retained posts keep their heading anchors, images, tables and formulas', a
     const originalHeadings = post.headings.filter(({ id }) => id !== 'post-toc-title');
     expect(headings, post.url).toEqual(originalHeadings.map(({ level, id }) => ({ level, id })));
     const imageElements = content.locator('img');
-    const images = await imageElements.evaluateAll(nodes => nodes.map(node => decodeURIComponent(node.getAttribute('src'))));
+    const images = await content.locator('img:not(.post-cover)').evaluateAll(nodes => nodes.map(node => decodeURIComponent(node.getAttribute('src'))));
     expect(images, post.url).toEqual(post.images.map(decodeURIComponent));
     for (const image of await imageElements.all()) {
       if (await image.getAttribute('loading') === 'lazy') await image.scrollIntoViewIfNeeded();
@@ -121,16 +121,24 @@ test('the retired Moments page and notes are no longer public', async ({ page, r
 
 test('article images reserve space, choose responsive sources and defer later images', async ({ page, isMobile }) => {
   await page.goto('/Blog/2026-07-15/decomposition/');
-  const images = page.locator('#post-content img');
+  const cover = page.locator('#post-content img.post-cover');
+  const images = page.locator('#post-content img:not(.post-cover)');
   const first = images.first();
-  await expect(first).not.toHaveAttribute('loading', 'lazy');
+  if (await cover.count()) {
+    await expect(cover).not.toHaveAttribute('loading', 'lazy');
+    await expect(first).toHaveAttribute('loading', 'lazy');
+  } else {
+    await expect(first).not.toHaveAttribute('loading', 'lazy');
+  }
   await expect(first).toHaveAttribute('width', '1614');
   await expect(first).toHaveAttribute('srcset', /blog-image-480w-.* 480w, .*blog-image-840w-.* 840w/);
   if (!isMobile) {
+    await first.scrollIntoViewIfNeeded();
     await expect.poll(() => first.evaluate(image => image.currentSrc)).toContain('/_astro/blog-image-');
+    const source = await first.getAttribute('src');
     await first.click();
     await page.waitForFunction(() => window.pswp?.opener.isOpen && window.pswp.currSlide.content.element?.naturalWidth === 1614);
-    expect(await page.evaluate(() => window.pswp.currIndex)).toBe(0);
+    expect(await page.evaluate(() => window.pswp.currSlide.data.src)).toBe(source);
     await page.keyboard.press('Escape');
     await expect(page.locator('.pswp')).not.toBeVisible();
   }
@@ -146,7 +154,7 @@ test('article images load the lightbox on the first unmodified click', async ({ 
     if (request.url().includes('/vendor/photoswipe/')) viewerRequests.push(request.url());
   });
   await page.goto('/Blog/2026-07-16/freely/');
-  const image = page.locator('#post-content img').first();
+  const image = page.locator('#post-content img:not(.post-cover)').first();
   await image.click({ modifiers: ['Control'] });
   expect(viewerRequests).toHaveLength(0);
   await image.click();
@@ -161,7 +169,7 @@ test('article images load the lightbox on the first unmodified click', async ({ 
 test('an article image still opens when the viewer assets fail', async ({ page }) => {
   await page.route('**/vendor/photoswipe/photoswipe.umd.min.js', route => route.abort());
   await page.goto('/Blog/2026-07-16/freely/');
-  const image = page.locator('#post-content img').first();
+  const image = page.locator('#post-content img:not(.post-cover)').first();
   const source = await image.getAttribute('src');
   await image.click();
   await expect(page).toHaveURL(url => url.pathname === source);

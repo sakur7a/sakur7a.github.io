@@ -171,22 +171,19 @@ function drawPreview(html, title = '') {
   const heading = document.createElement('h1');
   heading.textContent = title;
   const policy = "default-src 'none'; style-src " + location.origin + " 'unsafe-inline'; img-src " + location.origin + " data:; font-src " + location.origin + "; base-uri 'none'; form-action 'none'";
-  const cover = coverImage({
-    cover: fields.cover.value.trim(), cover_position: current?.coverPosition,
-    header_image: current?.headerImage, header_position: current?.headerPosition,
-  });
+  const { source } = coverImage({ cover: fields.cover.value.trim(), header_image: current?.headerImage });
   const image = document.createElement('template').content.ownerDocument.createElement('img');
-  if (showCover.checked && cover.source.startsWith('/Blog/assets/images/')) {
+  if (showCover.checked && source.startsWith('/Blog/assets/images/')) {
     image.className = 'post-cover';
-    image.src = cover.source;
+    image.src = source;
     image.alt = '';
-    image.style.objectPosition = cover.position;
   }
   preview.srcdoc = '<!doctype html><html lang="zh-CN" data-theme="light"><meta charset="utf-8">'
     + '<meta http-equiv="Content-Security-Policy" content="' + policy + '">'
     + '<link rel="stylesheet" href="/preview.css"><article class="preview-content">'
-    + (title ? heading.outerHTML : '') + (image.hasAttribute('src') ? image.outerHTML : '')
-    + '<div class="prose">' + html + '</div></article></html>';
+    + (title ? heading.outerHTML : '') + '<div class="prose">'
+    + (image.hasAttribute('src') ? '<p>' + image.outerHTML + '</p>' : '')
+    + html + '</div></article></html>';
 }
 
 function updatePreview() {

@@ -42,7 +42,8 @@ async function formatBodyImage({ paragraph, image }, reserveSpace, lazy) {
   const tall = dimensions.height >= dimensions.width * portraitRatio;
   const portrait = standalone && tall;
   if (!reserveSpace && !portrait) return;
-  if (reserveSpace && !tall && supportsResponsiveVariants(metadata) && !className.length && !properties.sizes
+  if (reserveSpace && !tall && supportsResponsiveVariants(metadata)
+      && className.every(name => name === 'post-cover') && !properties.sizes
       && !Object.keys(properties).some(name => name.startsWith('data'))) {
     properties.dataBlogResize = 'true';
   }

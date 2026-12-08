@@ -102,10 +102,11 @@ test('a handwritten Markdown post builds after its URL changes and it is restore
   const articleFile = url + 'index.html';
   const read = file => fs.readFileSync(path.join(root, 'dist', file), 'utf8');
   const article = read(articleFile);
-  const coverTag = article.match(/<img class="post-cover"[^>]*>/)?.[0];
+  const coverTag = article.match(/<img\b(?=[^>]*\bclass="post-cover")[^>]*>/)?.[0];
   assert.ok(coverTag?.includes(`src="${cover}"`));
   assert.ok(article.indexOf('</header>', article.indexOf('class="article-heading"')) < article.indexOf(coverTag));
-  assert.ok(article.indexOf(coverTag) < article.indexOf('id="post-content"'));
+  assert.ok(article.indexOf('id="post-content"') < article.indexOf(coverTag));
+  assert.ok(article.indexOf(coverTag) < article.indexOf('A directly committed Markdown article'));
   assert.ok(article.includes(`property="og:image" content="${SITE_ORIGIN}${cover}"`));
   assert.match(article, /A directly committed Markdown article/);
   assert.match(article, /class="math-inline" data-latex="\$x\^2\$"/);

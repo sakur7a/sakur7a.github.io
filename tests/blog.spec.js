@@ -38,7 +38,7 @@ test("home page shows all articles in publication order", async ({ page, request
   await expect(readMore).toHaveAttribute("href", "/Blog/2026-10-06/ai/");
   await expect(readMore).toHaveCSS("text-decoration-line", "none");
   await readMore.click();
-  await expect(page.locator("#post-content > p").first()).toHaveText(/^突然发觉自己快半年没有认真写过开发代码了/);
+  await expect(page.locator("#post-content > p:not(:has(.post-cover))").first()).toHaveText(/^突然发觉自己快半年没有认真写过开发代码了/);
   await expect(page.locator(".article-heading")).not.toContainText("ai 发展的一些感想");
 });
 
@@ -56,11 +56,10 @@ test("theme toggle switches and persists the color mode", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("a current post starts with the article while its cover remains in link previews", async ({ page }) => {
+test("a current post has its expected body and cover in link previews", async ({ page }) => {
   await page.goto("2026-07-16/freely/");
 
   await expect(page.getByRole("heading", { name: "随便写写" })).toBeVisible();
-  await expect(page.locator(".post-cover")).toHaveCount(0);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /2026-07-16-freely\/cover\.webp$/);
   await expect(page.getByText("刚考完期末考，有点心烦，来审判下自己吧。图片是文山湖。")).toBeVisible();
   await expect(page.locator('#post-content img[src*="791350730a0e9bb6beac365f247886df.webp"]')).toBeVisible();
@@ -70,7 +69,7 @@ test("portrait screenshots fit the desktop viewport and open at original resolut
   await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   await page.goto("2026-07-16/freely/");
 
-  const image = page.locator("#post-content img").first();
+  const image = page.locator("#post-content img.post-image-portrait").first();
   const original = page.getByText("查看原图", { exact: true });
   const { width, height } = await image.boundingBox();
   expect(height / width).toBeCloseTo(2532 / 1170, 2);

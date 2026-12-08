@@ -8,6 +8,7 @@ slug: "\"decomposition\""
 date: "2026-07-15 01:38:26 +0800"
 source_file: "图层分解.md"
 cover: "/Blog/assets/images/posts/2026-07-15-decomposition/cover.webp"
+show_cover: true
 ---
 
 # 一、背景

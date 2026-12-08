@@ -1,6 +1,6 @@
 import legacy from './legacy-headings.json' with { type: 'json' };
 import { legacyPostPermalink } from '../../config/site.js';
-import { POSTS_DIRECTORY } from '../../config/content.js';
+import { coverImage, POSTS_DIRECTORY } from '../../config/content.js';
 import { formatBodyImages } from './body-images.js';
 
 export const textOf = node => node.value ?? (node.children || []).map(textOf).join('');
@@ -53,7 +53,20 @@ function formatCallout(node) {
 
 export function rehypeCompatibility() {
   return async (tree, file) => {
-    const { permalink, previous_permalinks: previous = [] } = file.data.astro?.frontmatter ?? {};
+    const frontmatter = file.data.astro?.frontmatter ?? {};
+    const { permalink, previous_permalinks: previous = [] } = frontmatter;
+    const isPost = file.path?.split(/[\\/]/).at(-2) === POSTS_DIRECTORY;
+    if (isPost && frontmatter.show_cover === true) {
+      const { source } = coverImage(frontmatter);
+      if (source) {
+        tree.children.unshift({
+          type: 'element', tagName: 'p', properties: {},
+          children: [{
+            type: 'element', tagName: 'img', properties: { src: source, alt: '', className: ['post-cover'] }, children: [],
+          }],
+        });
+      }
+    }
     const routes = [...(Array.isArray(previous) ? previous : []), permalink];
     const headings = routes.map(route => typeof route === 'string' && legacy[legacyPostPermalink(route)]).find(Boolean) || [];
     const used = new Set();
@@ -90,7 +103,6 @@ export function rehypeCompatibility() {
       }
     }
     walk(tree);
-    const isPost = file.path?.split(/[\\/]/).at(-2) === POSTS_DIRECTORY;
     await formatBodyImages(images, isPost);
   };
 }

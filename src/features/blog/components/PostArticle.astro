@@ -1,7 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import type { MarkdownHeading } from 'astro';
-import { coverImage } from '../../../config/content.js';
 import { BLOG_ROOT } from '../../../config/site.js';
 import PostMeta from './PostMeta.astro';
 import { renderFormula } from '../math-markup.js';
@@ -12,7 +11,6 @@ interface Props {
 }
 
 const { post, headings } = Astro.props;
-const cover = coverImage(post);
 const outline = headings.filter(heading => heading.depth <= 4 && heading.slug);
 const topLevel = Math.min(...outline.map(heading => heading.depth));
 ---
@@ -39,9 +37,6 @@ const topLevel = Math.min(...outline.map(heading => heading.depth));
         </nav>
       </details>
     </aside>
-  )}
-  {post.show_cover && cover.source && (
-    <img class="post-cover" src={cover.source} alt="" style={{ objectPosition: cover.position }} decoding="async" />
   )}
   <div class="prose" id="post-content"><slot /></div>
   <footer class="article-footer"><a href={BLOG_ROOT}>← 返回博客</a></footer>

@@ -8,6 +8,7 @@ cover_position: "50% 50%"
 date: "2026-05-19 19:41:34 +0800"
 slug: "creatiparser"
 cover: "/Blog/assets/images/posts/2026-05-19-creatiparser/cover.webp"
+show_cover: true
 ---
 
 # 一、信息
