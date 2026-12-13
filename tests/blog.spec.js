@@ -68,6 +68,27 @@ test("a current post has its expected body and cover in link previews", async ({
   await expect(page.locator('#post-content img[src*="791350730a0e9bb6beac365f247886df.webp"]')).toBeVisible();
 });
 
+test("article images reserve centered proportional space before loading", async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.route("**/*", route => route.request().resourceType() === "image" ? route.abort() : route.continue());
+  await page.goto("2026-05-14/lasagna/");
+  const images = await page.locator("#post-content img").evaluateAll(nodes => nodes.map(img => {
+    const box = img.getBoundingClientRect();
+    const parent = img.parentElement.getBoundingClientRect();
+    return {
+      width: box.width, height: box.height, column: parent.width,
+      offset: box.left + box.width / 2 - parent.left - parent.width / 2,
+      ratio: Number(img.getAttribute("width")) / Number(img.getAttribute("height")),
+    };
+  }));
+  expect(images.length).toBeGreaterThan(1);
+  for (const { width, height, column, offset, ratio } of images) {
+    expect(Math.abs(offset)).toBeLessThan(1);
+    expect(width).toBeCloseTo(Math.min(column * (isMobile ? 0.96 : 0.86), ratio * (isMobile ? 844 * 0.6 : 500)), 0);
+    expect(height).toBeCloseTo(width / ratio, 0);
+  }
+});
+
 test("portrait screenshots fit the desktop viewport and open at original resolution", async ({ page, isMobile }) => {
   await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   await page.goto("2026-07-16/freely/");
@@ -77,15 +98,15 @@ test("portrait screenshots fit the desktop viewport and open at original resolut
   const { width, height } = await image.boundingBox();
   expect(height / width).toBeCloseTo(2532 / 1170, 2);
   if (isMobile) {
-    expect(width).toBeCloseTo(358, 0);
+    expect(height).toBeCloseTo(844 * 0.60, 0);
     await expect(original).toBeHidden();
     return;
   }
 
-  expect(height).toBeCloseTo(520, 0);
+  expect(height).toBeCloseTo(500, 0);
   await expect(original).toHaveCSS("text-decoration-line", "none");
   await page.setViewportSize({ width: 1200, height: 700 });
-  await expect.poll(async () => Math.round((await image.boundingBox()).height)).toBe(455);
+  await expect.poll(async () => Math.round((await image.boundingBox()).height)).toBe(434);
 
   await original.focus();
   await original.press("Enter");

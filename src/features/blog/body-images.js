@@ -49,6 +49,7 @@ async function formatBodyImage({ paragraph, image }, reserveSpace, lazy) {
   }
   properties.width = dimensions.width;
   properties.height = dimensions.height;
+  properties.style = `--post-image-ratio: ${dimensions.width / dimensions.height}`;
   if (lazy) {
     properties.loading ??= 'lazy';
     properties.decoding ??= 'async';
@@ -56,7 +57,6 @@ async function formatBodyImage({ paragraph, image }, reserveSpace, lazy) {
   if (!portrait) return;
 
   properties.className = [...className, 'post-image-portrait'];
-  properties.style = `--post-image-ratio: ${dimensions.width / dimensions.height}`;
 
   const fullSizeSrc = properties.dataPswpSrc || src;
   paragraph.children.push({

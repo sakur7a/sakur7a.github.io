@@ -315,7 +315,11 @@
 
 .prose img {
   display: block;
-  max-inline-size: 100%;
+  --image-width: 96%;
+  --image-height: 60svh;
+  /* Reserve the scaled dimensions even before a lazy image loads. */
+  max-inline-size: min(var(--image-width), calc(var(--image-height) * var(--post-image-ratio, 100)));
+  max-block-size: var(--image-height);
   block-size: auto;
   margin: 1.15em auto;
   border-radius: 0.2rem;
@@ -326,8 +330,9 @@
 }
 
 @media (min-width: 48rem) {
-  .prose .post-image-portrait {
-    max-inline-size: min(100%, calc(min(520px, 65svh) * var(--post-image-ratio)));
+  .prose img {
+    --image-width: 86%;
+    --image-height: min(500px, 62svh);
   }
 
   .prose .post-image-original {
