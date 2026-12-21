@@ -82,3 +82,31 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+  publish-domain:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: artifact
+      - uses: actions/checkout@v7
+        with:
+          repository: sakur7a/something4nothing.top
+          ref: main
+          path: published
+          ssh-key: ${{ secrets.DOMAIN_DEPLOY_KEY }}
+      - name: Publish the same tested site to the custom domain
+        working-directory: published
+        run: |
+          git rm -rq --ignore-unmatch .
+          tar -xf ../artifact/artifact.tar
+          echo something4nothing.top > CNAME
+          touch .nojekyll
+          git add -f --all
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm "Publish sakur7a/sakur7a.github.io@$GITHUB_SHA"
+          git push origin HEAD:main

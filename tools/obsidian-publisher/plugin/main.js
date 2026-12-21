@@ -15,7 +15,7 @@ const DEFAULT_SETTINGS = {
 
 const CATEGORIES = ["随笔", "学习", "moments"];
 const VISIBILITIES = ["public", "private"];
-const SITE_URL = "https://sakur7a.github.io/Blog/";
+const SITE_URL = "https://something4nothing.top/Blog/";
 const ACTIONS_URL = "https://github.com/sakur7a/sakur7a.github.io/actions/workflows/pages.yml";
 
 function splitFrontMatter(content) {
