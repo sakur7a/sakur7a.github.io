@@ -41,6 +41,20 @@ Published dates use Asia/Shanghai. Article links use `/Blog/YYYY-MM-DD/slug/`. A
 
 On Windows, run `npm run blog:desktop` to install the local writing desk and create Desktop and Start menu shortcuts. The app uses the existing Node.js project and the Windows WebView2 Runtime. The browser version is also available via `npm run blog:editor` at `http://127.0.0.1:4318/`.
 
+Paste a PDF file into the Markdown body or use **图片 / PDF** (20 MB per file). The editor saves the original under `public/Blog/assets/images/posts/pasted/`. A standalone link such as `[查看 PDF 原件](/Blog/assets/images/posts/figure.pdf#page=2)` renders page 2 as a zoomable figure in the blog's image gallery. Publishing shares the entire original file, including the other pages. To share only one page, export that page separately before inserting it.
+
+Use **图注** on a standalone image or PDF to insert a caption. Only captioned figures receive numbers, in reading order. Use **讨论** to wrap selected paragraphs in a discussion block. Both formats also work in handwritten Markdown.
+
+```md
+![图片描述](/Blog/assets/images/posts/figure.png)
+
+图注：不同方法的结果对比。
+
+> [!discussion] 讨论
+>
+> 这里写对结果的解释。
+```
+
 Enter a title and write Markdown. The writing desk generates front matter and saves to `_posts/`. Preview uses the site's Markdown renderer. Open **文章设置** to edit the URL suffix or move a post to **回收站**. Saved URL changes keep the file and add redirects for older links. Deleted Markdown moves to the local `.blog-editor-trash/` directory and can be restored in the app. After a normal GitHub Pages deployment, the public site reflects the new URLs and deleted posts.
 
 In **文章设置**, **封面地址** sets the image used in link previews. **在正文前显示封面** also shows it between the article header and body. The switch is off by default. For handwritten Markdown, set `show_cover: true` next to `cover` to enable it.

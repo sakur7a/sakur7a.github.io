@@ -1,0 +1,77 @@
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+import { startEditor } from '../tools/blog-editor/server.js';
+
+test('paste a picture, save, trash and restore a local draft', async ({ page, isMobile }, info) => {
+  const root = info.outputPath('desk');
+  fs.mkdirSync(path.join(root, '_posts'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'content/pages'), { recursive: true });
+  const server = await startEditor({ port: 0, root });
+  try {
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    await page.goto(origin);
+    const body = page.locator('#body');
+    const remove = page.locator('#delete-post');
+    await expect(page.locator('#status')).toHaveText('新文章');
+    await page.locator('#title').fill('Picture test');
+    await body.fill('前文后文');
+    await expect(remove).toHaveText('丢弃草稿');
+    await remove.click();
+    await page.locator('#cancel-delete').click();
+    await expect(body).toHaveValue('前文后文');
+    await remove.click();
+    await page.locator('#confirm-delete').click();
+    await expect(body).toHaveValue('');
+    await expect(remove).toBeHidden();
+    await page.locator('#title').fill('Picture test');
+    await body.fill('前文后文');
+    const png = await sharp({ create: { width: 100, height: 60, channels: 3, background: '#254875' } }).png().toBuffer();
+    await body.evaluate((el, base64) => {
+      el.setSelectionRange(2, 2);
+      const clipboardData = new DataTransfer();
+      const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+      clipboardData.items.add(new File([bytes], 'clipboard.png', { type: 'image/png' }));
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    }, png.toString('base64'));
+    await expect(body).toHaveValue(/^前文\n\n!\[\]\(\/Blog\/assets\/images\/posts\/pasted\/[a-f0-9]{32}\.png\)\n\n后文$/);
+    const text = await body.inputValue();
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('#insert-image').click();
+    await (await chooser).setFiles({ name: 'same.png', mimeType: 'image/png', buffer: png });
+    await expect(body).toHaveValue(/!\[\].*\n\n!\[\]/);
+    expect(fs.readdirSync(path.join(root, 'public/Blog/assets/images/posts/pasted'))).toHaveLength(1);
+    if (isMobile) await page.locator('button[data-view="preview"]').click();
+    const images = page.frameLocator('#preview').locator('.prose img');
+    await expect(images).toHaveCount(2);
+    await expect.poll(() => images.first().evaluate(img => img.naturalWidth)).toBe(100);
+    await page.locator('#save').click();
+    await expect(remove).toHaveText('删除文章');
+    await remove.click();
+    await page.locator('#confirm-delete').click();
+    await expect(page.locator('#trash-count')).toHaveText('1');
+    expect(fs.readdirSync(path.join(root, '_posts'))).toHaveLength(0);
+    await page.locator('.trash summary').click();
+    await page.locator('#trash-list button').click();
+    await expect(page.locator('#trash-count')).toHaveText('0');
+    await expect(body).toHaveValue(/!\[\].*\n\n!\[\]/);
+    expect((await body.inputValue()).startsWith(text.slice(0, -2))).toBe(true);
+    await expect.poll(() => images.first().evaluate(img => img.naturalWidth)).toBe(100);
+    await body.evaluate(el => el.setSelectionRange(el.value.lastIndexOf('!['), el.value.lastIndexOf('![')));
+    await page.locator('#insert-caption').click();
+    await page.keyboard.insertText('对照组与实验组');
+    await page.locator('#insert-caption').click();
+    expect((await body.inputValue()).match(/图注：/g)).toHaveLength(1);
+    await body.evaluate(el => el.setSelectionRange(el.value.lastIndexOf('后文'), el.value.trimEnd().length));
+    await page.locator('[data-template="discussion"]').click();
+    if (isMobile) await page.locator('button[data-view="preview"]').click();
+    const frame = page.frameLocator('#preview');
+    await expect(frame.locator('figcaption')).toHaveText('图 1 对照组与实验组');
+    await expect(frame.locator('.callout-discussion p:last-child')).toHaveText('后文');
+    await expect(frame.locator('.prose > p img')).toHaveCount(1);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});

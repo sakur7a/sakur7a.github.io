@@ -28,6 +28,7 @@
     "hast-util-from-html": "^2.0.3",
     "hast-util-to-html": "^9.0.5",
     "katex": "^0.18.2",
+    "pdfjs-dist": "^6.5.438",
     "rehype-raw": "^7.0.0",
     "remark-math": "^6.0.0",
     "sharp": "^0.35.5",

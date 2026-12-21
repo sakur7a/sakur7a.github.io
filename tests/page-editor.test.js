@@ -34,10 +34,14 @@ test('the writing desk edits standalone Markdown pages and detects stale saves',
   assert.deepEqual(library.posts, []);
 
   const about = await (await fetch(origin + '/api/page?file=about.md')).json();
-  const body = 'Edited **About**.\n';
+  const body = "Edited **About**. It's 'quoted' x'' 中文‘引号’ don’t\n";
   const savedBody = await save({ ...about, body });
   assert.equal(savedBody.status, 200);
-  assert.equal(fs.readFileSync(filename, 'utf8'), header + '\r\nEdited **About**.\r\n');
+  assert.equal(fs.readFileSync(filename, 'utf8'), header + '\r\n' + body.replaceAll('\n', '\r\n'));
+  const preview = await fetch(origin + '/api/preview', {
+    method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ body }),
+  });
+  assert.equal((await preview.json()).html.trim(), "<p>Edited <strong>About</strong>. It's 'quoted' x'' 中文‘引号’ don’t</p>");
   const saved = await savedBody.json();
   assert.equal(saved.body, body);
   assert.notEqual(saved.version, about.version);

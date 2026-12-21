@@ -11,7 +11,7 @@ import { createPageStore } from './pages.js';
 import { createPostStore } from './posts.js';
 
 const imagePrefix = `${BLOG_ASSETS}/images/`;
-const publishImageTypes = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i;
+const publishImageTypes = /\.(?:png|jpe?g|gif|webp|avif|svg|pdf)$/i;
 const normalizeLines = text => text.replaceAll('\r\n', '\n');
 
 function fileBlob(root, commit, relative) {
@@ -26,6 +26,7 @@ function imageUrls(html, metadata) {
   const urls = [metadata.cover, metadata.header_image, metadata.image];
   function visit(node) {
     if (node.tagName === 'img') urls.push(node.properties.src);
+    if (node.tagName === 'a' && /\.pdf(?:[?#]|$)/i.test(node.properties.href)) urls.push(node.properties.href);
     node.children?.forEach(visit);
   }
   visit(fromHtml(html, { fragment: true }));

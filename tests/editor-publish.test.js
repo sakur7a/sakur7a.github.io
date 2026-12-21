@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import sharp from 'sharp';
 import { startEditor } from '../tools/blog-editor/server.js';
 import { git } from '../tools/obsidian-publisher/lib/transaction.js';
 
@@ -25,7 +26,6 @@ test('the writing desk publishes only the selected file and its new images', asy
   };
   const about = 'content/pages/about.md';
   const post = '_posts/2026-11-18-example.md';
-  const image = 'public/Blog/assets/images/site/new.webp';
   const pageText = body => `---\ntitle: About\n---\n\n${body}\n`;
   write(about, pageText('Original About.'));
   write(post, '---\ntitle: Example\ndate: 2026-11-18\nslug: example\n---\n\nOriginal article.\n');
@@ -44,11 +44,22 @@ test('the writing desk publishes only the selected file and its new images', asy
   write(about, pageText('First About revision.'));
   write('unrelated-staged.txt', 'local-only');
   git(root, ['add', 'unrelated-staged.txt']);
-  write(post, git(root, ['show', `HEAD:${post}`]) + '\nLocal article edit.\n\n![](/Blog/assets/images/site/new.webp)\n');
-  write(image, Buffer.from('image fixture'));
   write('public/Blog/assets/images/site/unrelated.webp', Buffer.from('unrelated figure'));
   server = await startEditor({ port: 0, root });
   const origin = 'http://127.0.0.1:' + server.address().port;
+  const upload = (body, source = origin) => fetch(origin + '/api/image', {
+    method: 'POST', headers: { origin: source, 'content-type': 'application/octet-stream' }, body,
+  });
+  const png = await sharp({ create: { width: 4, height: 3, channels: 3, background: 'red' } }).png().toBuffer();
+  assert.equal((await upload(png, 'https://example.org')).status, 403);
+  assert.equal((await upload(Buffer.from('not an image'))).status, 422);
+  const { url } = await (await upload(png)).json();
+  const image = 'public' + url;
+  const pdf = Buffer.from('%PDF-1.7\n% local publish fixture\n%%EOF\n');
+  const { url: pdfUrl } = await (await upload(pdf)).json();
+  assert.match(pdfUrl, /\.pdf$/);
+  assert.deepEqual(Buffer.from(await (await fetch(origin + pdfUrl)).arrayBuffer()), pdf);
+  write(post, git(root, ['show', `HEAD:${post}`]) + `\nLocal article edit.\n\n![](${url})\n\n[查看 PDF 原件](${pdfUrl}#page=2)\n`);
   const read = async (kind, file) => (await fetch(`${origin}/api/${kind}?file=${encodeURIComponent(path.basename(file))}`)).json();
   const publish = (kind, { file, version }) => fetch(origin + '/api/publish', {
     method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ kind, file, version }),
@@ -64,7 +75,8 @@ test('the writing desk publishes only the selected file and its new images', asy
 
   const postEntry = await read('post', post);
   assert.equal((await (await publish('post', postEntry)).json()).pushed, true);
-  assert.deepEqual(changed(), [post, image].sort());
+  assert.deepEqual(changed(), [post, image, 'public' + pdfUrl].sort());
+  assert.equal(git(remote, ['rev-parse', 'main:public' + pdfUrl]), git(root, ['hash-object', 'public' + pdfUrl]));
   const lastPush = git(remote, ['rev-parse', 'main']);
   assert.equal((await (await publish('post', postEntry)).json()).pushed, false);
   assert.equal(git(remote, ['rev-parse', 'main']), lastPush);

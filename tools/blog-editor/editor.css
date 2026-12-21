@@ -71,6 +71,8 @@ button:disabled { cursor: default; opacity: 0.55; }
 .document { min-width: 0; padding: 0 clamp(1rem, 3vw, 3.2rem) 1.5rem; }
 .document-header { padding: clamp(1.55rem, 3.8vw, 3rem) 0 1.25rem; }
 .title-label { display: block; color: var(--muted); font-size: 0.76rem; }
+.title-row { display: flex; align-items: center; justify-content: space-between; min-height: 1.9rem; }
+#delete-post { font-size: 0.81rem; padding: 0.35rem 0.5rem; }
 .title {
   width: 100%;
   padding: 0.3rem 0;
@@ -102,12 +104,13 @@ dialog p { overflow-wrap: anywhere; }
 .dialog-actions .danger:hover { background: #7d221f; }
 
 .panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--line); background: var(--paper); }
-.pane-bar { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 0.81rem; }
+.pane-bar { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 0.81rem; }
 .view-switch { display: flex; }
 .view-switch button[data-view="write"] { cursor: default; }
 .view-switch button[data-view="preview"] { display: none; }
-.format-buttons { display: flex; justify-content: end; padding-right: 0.3rem; }
-.preview-label { justify-self: center; }
+.format-buttons { display: flex; flex-wrap: wrap; justify-content: center; padding-right: 0.3rem; }
+.pane-bar button { white-space: nowrap; }
+.preview-label { padding-inline: 0.9rem; }
 #body, #preview { width: 100%; height: max(28rem, calc(100dvh - 17rem)); border: 0; }
 #body { padding: 1.25rem clamp(0.9rem, 2vw, 1.65rem); background: var(--paper); outline-offset: -2px; resize: vertical; font: 0.94rem/1.88 var(--mono); tab-size: 4; }
 #preview { border-left: 1px solid var(--line); }
@@ -142,4 +145,10 @@ dialog p { overflow-wrap: anywhere; }
   .cover-settings { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
   #path { margin-left: 0.35rem; }
   .pane-bar button { padding-inline: 0.45rem; }
+}
+
+@media (max-width: 510px), (min-width: 601px) and (max-width: 735px) {
+  .pane-bar button { padding-inline: 0.4rem; }
+  .pane-bar { grid-template-columns: 1fr; }
+  .format-buttons { justify-content: start; }
 }

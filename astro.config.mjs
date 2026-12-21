@@ -22,6 +22,12 @@ export default defineConfig({
       langs: [genericCode],
     },
     processor: withStaticMath(unified({
+      // Preserve apostrophes and paired single quotes in both preview and HTML.
+      smartypants: {
+        openingQuotes: { single: "'", double: '“' },
+        closingQuotes: { single: "'", double: '”' },
+        backticks: false,
+      },
       remarkPlugins: [remarkMath, remarkDefaultCodeLanguage],
       remarkRehype: { handlers: mathHandlers },
       rehypePlugins: [rehypeRaw, rehypeCompatibility],

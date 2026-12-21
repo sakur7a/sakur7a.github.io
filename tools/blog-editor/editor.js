@@ -1,4 +1,5 @@
 import { coverImage } from '/editor-content.js';
+import { renderPdfPage } from '/pdf-figures.js';
 
 const get = id => document.getElementById(id);
 const form = get('editor');
@@ -17,6 +18,7 @@ const panels = get('panes');
 const preview = get('preview');
 const formatters = {
   heading: text => '## ' + (text || '小标题') + '\n',
+  discussion: text => '> [!discussion] 讨论\n>\n' + (text || '在这里写下你的看法').split('\n').map(line => line ? '> ' + line : '>').join('\n') + '\n\n',
   callout: text => '> [!note] 提示标题\n>\n' + (text || '提示内容').split('\n').map(line => line ? '> ' + line : '>').join('\n') + '\n',
   math: text => '$$\n' + (text || 'x^2') + '\n$$\n',
 };
@@ -43,8 +45,8 @@ function setStatus(message, error = false) {
 async function request(url, data) {
   const options = data === undefined ? {} : {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
+    headers: { 'Content-Type': data instanceof Blob ? 'application/octet-stream' : 'application/json' },
+    body: data instanceof Blob ? data : JSON.stringify(data),
   };
   const response = await fetch(url, options);
   const result = await response.json();
@@ -92,6 +94,8 @@ function setBusy(value) {
   }
   get('new-post').disabled = value;
   get('delete-post').disabled = value;
+  get('insert-image').disabled = value;
+  get('insert-caption').disabled = value;
   updateCoverControl();
   save.disabled = value || !dirty();
   publish.disabled = value || (!current && !dirty());
@@ -186,6 +190,37 @@ function drawPreview(html, title = '') {
     + html + '</div></article></html>';
 }
 
+// Keep the preview sandbox script-free. Only the temporary preview uses pixels.
+const pdfPreviews = new Map();
+async function previewPdfs(html) {
+  if (!html.includes('pdf-figure')) return html;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  for (const link of template.content.querySelectorAll('a.pdf-figure')) {
+    const key = link.getAttribute('href');
+    if (!pdfPreviews.has(key)) {
+      if (pdfPreviews.size >= 6) pdfPreviews.delete(pdfPreviews.keys().next().value);
+      pdfPreviews.set(key, renderPdfPage(link).then(({ canvas, number, pages }) => ({
+        src: canvas.toDataURL(), number, pages,
+      })));
+    }
+    const caption = document.createElement('span');
+    caption.className = 'pdf-figure';
+    try {
+      const { src, number, pages } = await pdfPreviews.get(key);
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = link.textContent;
+      caption.append(img, pages > 1 ? `第 ${number} / ${pages} 页 · 发布时会公开整份 PDF` : 'PDF 原件');
+    } catch {
+      pdfPreviews.delete(key);
+      caption.textContent = '无法预览 PDF，请检查文件、密码或页码。';
+    }
+    link.replaceWith(caption);
+  }
+  return template.innerHTML;
+}
+
 function updatePreview() {
   clearTimeout(previewTimer);
   const version = ++previewVersion;
@@ -199,7 +234,9 @@ function updatePreview() {
       const result = await request('/api/preview', {
         body, permalink: current?.permalink, previousPermalinks: current?.previousPermalinks,
       });
-      if (version === previewVersion) drawPreview(result.html, title);
+      if (version !== previewVersion) return;
+      const html = await previewPdfs(result.html);
+      if (version === previewVersion) drawPreview(html, title);
     } catch {
       if (version === previewVersion) drawPreview('<p class="preview-empty">预览失败，正文仍在编辑区。</p>', title);
     }
@@ -214,6 +251,8 @@ function update() {
     ? current.file
     : routeDate && routeSlug ? '/Blog/' + routeDate + '/' + routeSlug + '/' : '';
   if (!current) draft.textContent = title.trim() || '新文章';
+  get('delete-post').hidden = entryKind(current) === 'page' || (!current && !dirty());
+  get('delete-post').textContent = current ? '删除文章' : '丢弃草稿';
   updateCoverControl();
   save.disabled = busy || !dirty();
   publish.disabled = busy || (!current && !dirty());
@@ -321,14 +360,25 @@ form.addEventListener('submit', async event => {
 
 const deleteDialog = get('delete-dialog');
 get('delete-post').addEventListener('click', () => {
-  if (busy || !current) return;
-  get('delete-description').textContent = '将《' + current.title + '》移到本地回收站。' + (dirty() ? '当前未保存的修改会丢失。' : '你可以随时从回收站恢复。');
+  if (busy || entryKind(current) === 'page') return;
+  get('delete-title').textContent = current ? '删除文章' : '丢弃草稿';
+  get('confirm-delete').textContent = current ? '移到回收站' : '丢弃草稿';
+  get('delete-description').textContent = current
+    ? '将《' + current.title + '》移到本地回收站，不影响线上文章。' + (dirty() ? '未保存的修改会丢失。' : '你可以从回收站恢复。')
+    : '这份草稿还没有保存，丢弃后无法恢复。';
   deleteDialog.showModal();
 });
 get('cancel-delete').addEventListener('click', () => deleteDialog.close());
 get('confirm-delete').addEventListener('click', async () => {
-  if (busy || !current) return;
+  if (busy || entryKind(current) === 'page') return;
   deleteDialog.close();
+  if (!current) {
+    show(null);
+    settings.open = false;
+    fields.title.focus();
+    setStatus('已丢弃草稿');
+    return;
+  }
   const { file, version } = current;
   setBusy(true);
   try {
@@ -362,6 +412,82 @@ get('trash-list').addEventListener('click', async event => {
   }
 });
 
+async function insertImages(files) {
+  if (busy || !files.length) return;
+  const body = fields.body;
+  const { selectionStart: start, selectionEnd: end, value } = body;
+  setBusy(true);
+  setStatus('正在保存文件到本地…');
+  try {
+    const links = [];
+    for (const file of files) {
+      if (file.size > 20 * 1024 * 1024) throw new Error('单个文件不能超过 20 MB。');
+      const { url } = await request('/api/image', file);
+      links.push(url.endsWith('.pdf') ? '[查看 PDF 原件](' + url + '#page=1)' : '![](' + url + ')');
+    }
+    const gap = text => !text || text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
+    const before = gap(value.slice(0, start));
+    const after = value.startsWith('\n\n', end) ? '' : value.startsWith('\n', end) ? '\n' : '\n\n';
+    setView('write');
+    body.setRangeText(before + links.join('\n\n') + after, start, end, 'end');
+    update();
+    setStatus(links.some(link => link.includes('.pdf#')) ? '已插入 PDF · 发布时会公开原文件' : '已插入 ' + links.length + ' 张图片 · 文章未保存');
+  } catch (error) {
+    setStatus(error.message, true);
+  } finally {
+    setBusy(false);
+    body.focus();
+  }
+}
+
+fields.body.addEventListener('paste', event => {
+  const files = Array.from(event.clipboardData?.files ?? []).filter(file =>
+    file.type.startsWith('image/') || file.type === 'application/pdf' || /\.pdf$/i.test(file.name));
+  if (!files.length) return;
+  event.preventDefault();
+  void insertImages(files);
+});
+const imageFiles = get('image-files');
+get('insert-image').addEventListener('click', () => imageFiles.click());
+imageFiles.addEventListener('change', () => {
+  const files = Array.from(imageFiles.files);
+  imageFiles.value = '';
+  void insertImages(files);
+});
+
+get('insert-caption').addEventListener('click', () => {
+  if (busy) return;
+  setView('write');
+  const body = fields.body;
+  const { value, selectionStart, selectionEnd } = body;
+  const lineEnd = value.indexOf('\n', selectionStart);
+  const lineStart = value.lastIndexOf('\n', selectionStart - 1) + 1;
+  const line = value.slice(lineStart, lineEnd < 0 ? value.length : lineEnd);
+  const media = /^(?:!\[.*?\]\(.+\)|\[.*?\]\(\/Blog\/assets\/images\/.+\.pdf(?:#page=\d+)?\))$/i;
+  const onImage = media.test(line.trim());
+  const before = onImage ? value.slice(0, lineStart + line.length) : value.slice(0, lineStart).trimEnd();
+  body.focus();
+  if (!media.test(before.slice(before.lastIndexOf('\n') + 1).trim())) {
+    setStatus('请把光标放在图片或 PDF 所在行，或紧接着的空行。', true);
+    return;
+  }
+  const end = before.length;
+  const existing = /^\n+图注[：:][ \t]*([^\n]*)/.exec(value.slice(end));
+  if (existing) {
+    const right = end + existing[0].length;
+    body.setSelectionRange(right - existing[1].length, right);
+    return;
+  }
+  const selected = !onImage && selectionStart === lineStart && selectionEnd === lineStart + line.length && line;
+  const prefix = '\n\n图注：';
+  const caption = selected || '在这里填写图注';
+  const after = selected ? selectionEnd : end;
+  const gap = value.startsWith('\n\n', after) ? '' : value.startsWith('\n', after) ? '\n' : '\n\n';
+  body.setRangeText(prefix + caption + gap, end, after, 'end');
+  body.setSelectionRange(end + prefix.length, end + prefix.length + caption.length);
+  update();
+});
+
 panels.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
@@ -374,8 +500,13 @@ panels.addEventListener('click', event => {
   const selection = value.slice(selectionStart, selectionEnd);
   const before = value.slice(0, selectionStart);
   const gap = before && !before.endsWith('\n\n') ? before.endsWith('\n') ? '\n' : '\n\n' : '';
-  body.setRangeText(gap + insert(selection), selectionStart, selectionEnd, 'end');
+  const block = insert(selection);
+  body.setRangeText(gap + block, selectionStart, selectionEnd, 'end');
   body.focus();
+  if (button.dataset.template === 'discussion' && !selection) {
+    const end = selectionStart + gap.length + block.trimEnd().length;
+    body.setSelectionRange(end - '在这里写下你的看法'.length, end);
+  }
   update();
 });
 

@@ -41,6 +41,8 @@ test('a handwritten Markdown post builds after its URL changes and it is restore
     '',
     'A directly committed Markdown article with inline math $x^2$.',
     '',
+    "It's 'quoted' x'' 中文‘引号’ don’t",
+    '',
     '$$',
     '\\frac{1}{2}',
     '$$',
@@ -64,6 +66,21 @@ test('a handwritten Markdown post builds after its URL changes and it is restore
     '> Default title body.',
     '',
     '> An ordinary quotation.',
+    '',
+    '![Illustration](/Blog/assets/images/site/favicon.png)',
+    '',
+    '图注：First **figure**',
+    '',
+    '[Original](/Blog/assets/images/posts/plot.pdf#page=2)',
+    '图注：Second figure',
+    '',
+    '> [!discussion]',
+    '>',
+    '> One observation.',
+    '>',
+    '> Another observation.',
+    '',
+    'Back to prose.',
   ].join('\n'));
 
   const store = createPostStore(path.dirname(source));
@@ -109,6 +126,10 @@ test('a handwritten Markdown post builds after its URL changes and it is restore
   assert.ok(article.indexOf(coverTag) < article.indexOf('A directly committed Markdown article'));
   assert.ok(article.includes(`property="og:image" content="${SITE_ORIGIN}${cover}"`));
   assert.match(article, /A directly committed Markdown article/);
+  assert.ok(article.includes('<figcaption><strong>图 1</strong> First <strong>figure</strong></figcaption>'));
+  assert.ok(article.includes('<figcaption><strong>图 2</strong> Second figure</figcaption>'));
+  assert.match(article, /class="callout callout-discussion" role="note"><p class="callout-title">讨论<\/p>\s*<p>One observation\.<\/p>\s*<p>Another observation\.<\/p>\s*<\/div>\s*<p>Back to prose\.<\/p>/);
+  assert.ok(article.includes("<p>It's 'quoted' x'' 中文‘引号’ don’t</p>"));
   assert.match(article, /class="math-inline" data-latex="\$x\^2\$"/);
   assert.match(article, /class="katex-display"/);
   assert.match(article, /class="callout callout-tip" role="note"><p class="callout-title">A <strong>formatted<\/strong> title<\/p>\s*<p>Callout body\.<\/p>/);

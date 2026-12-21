@@ -203,3 +203,30 @@ html[data-theme="dark"] .astro-code span {
 .callout-failure {
   --callout-accent: var(--negative);
 }
+
+.prose .callout-discussion {
+  margin-block: 1.8em;
+  padding: 1.1em clamp(1rem, 3.5%, 1.75rem) 1.2em;
+  border-inline: 0;
+  border-block: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent-surface) 35%, var(--bg));
+  font-size: 0.96em;
+}
+
+.callout-discussion > .callout-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  font: 700 1.08em/1.55 var(--font-title);
+  color: var(--heading);
+}
+
+.callout-discussion > .callout-title::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  align-self: center;
+  transform: rotate(45deg);
+  background: var(--accent);
+}

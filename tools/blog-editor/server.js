@@ -1,20 +1,23 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import config from '../../astro.config.mjs';
 import { PAGES_DIRECTORY, POSTS_DIRECTORY } from '../../src/config/content.js';
 import { deploymentStatus } from '../obsidian-publisher/deployment-status.js';
 import { fail } from './markdown-files.js';
 import { createPageStore } from './pages.js';
 import { createPostStore } from './posts.js';
-import { publishEntry } from './publish.js';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 const images = '/Blog/assets/images/';
 const katex = path.join(path.dirname(fileURLToPath(import.meta.resolve('katex/package.json'))), 'dist');
 const styleDirectory = path.join(project, 'src/features/blog/styles');
+const pdfBuild = path.dirname(fileURLToPath(import.meta.resolve('pdfjs-dist/build/pdf.mjs')));
 const files = {
+  '/pdf-figures.js': [path.join(project, 'src/features/blog/client/pdf-figures.js'), 'text/javascript'],
+  '/Blog/pdfjs/pdf.js': [path.join(pdfBuild, 'pdf.min.mjs'), 'text/javascript'],
+  '/Blog/pdfjs/pdf.worker.js': [path.join(pdfBuild, 'pdf.worker.min.mjs'), 'text/javascript'],
   '/': [path.join(import.meta.dirname, 'index.html'), 'text/html; charset=utf-8'],
   '/editor.js': [path.join(import.meta.dirname, 'editor.js'), 'text/javascript; charset=utf-8'],
   '/editor-content.js': [path.join(project, 'src/config/content.js'), 'text/javascript; charset=utf-8'],
@@ -25,7 +28,7 @@ const files = {
   '/preview-callouts.css': [path.join(styleDirectory, 'code-and-callouts.css'), 'text/css; charset=utf-8'],
   '/katex.css': [path.join(katex, 'katex.min.css'), 'text/css; charset=utf-8'],
 };
-const imageTypes = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.svg': 'image/svg+xml' };
+const imageTypes = { '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.svg': 'image/svg+xml' };
 
 function send(response, status, body, contentType = 'application/json; charset=utf-8') {
   response.writeHead(status, { 'Content-Type': contentType });
@@ -36,27 +39,64 @@ function serveFile(response, filename, contentType) {
   send(response, 200, fs.readFileSync(filename), contentType);
 }
 
-async function readJson(request, origin) {
+async function readBody(request, origin, type, limit, message) {
   if (request.headers.origin !== origin) fail(403, '请从博客编辑器页面操作。');
-  if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) fail(415, '请求格式无效。');
+  if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== type) fail(415, '请求格式无效。');
   const chunks = [];
   let size = 0;
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > 2 * 1024 * 1024) {
+    if (size > limit) {
       request.resume();
-      fail(413, '文章超过 2 MB。');
+      fail(413, message);
     }
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+
+async function readJson(request, origin) {
+  const bytes = await readBody(request, origin, 'application/json', 2 * 1024 * 1024, '文章超过 2 MB。');
   let data;
-  try { data = JSON.parse(Buffer.concat(chunks)); } catch { fail(400, '无法读取请求。'); }
+  try { data = JSON.parse(bytes); } catch { fail(400, '无法读取请求。'); }
   if (!data || typeof data !== 'object' || Array.isArray(data)) fail(400, '请求格式无效。');
   return data;
 }
 
-function serveImage(response, pathname) {
-  const root = fs.realpathSync(path.join(project, 'public', images));
+async function saveImage(request, origin, root) {
+  const bytes = await readBody(request, origin, 'application/octet-stream', 20 * 1024 * 1024, '单个文件不能超过 20 MB。');
+  if (bytes.subarray(0, 5).toString() === '%PDF-') {
+    if (!bytes.subarray(-2048).includes('%%EOF')) fail(422, 'PDF 文件不完整。');
+    return storeImage(root, bytes, 'pdf');
+  }
+  const { default: sharp } = await import('sharp');
+  let metadata;
+  try { metadata = await sharp(bytes).metadata(); }
+  catch { fail(422, '无法读取图片，请重新截图或选择图片文件。'); }
+  const extension = metadata.format === 'heif' && metadata.compression === 'av1' ? 'avif' : metadata.format;
+  if (!['png', 'jpeg', 'webp', 'gif', 'avif'].includes(extension)) fail(415, '支持 PNG、JPEG、WebP、GIF 和 AVIF 图片。');
+  return storeImage(root, bytes, extension);
+}
+
+function storeImage(root, bytes, extension) {
+  const name = createHash('sha256').update(bytes).digest('hex').slice(0, 32) + '.' + extension;
+  let folder = root;
+  for (const part of ['public', 'Blog', 'assets', 'images', 'posts', 'pasted']) {
+    folder = path.join(folder, part);
+    if (!fs.lstatSync(folder, { throwIfNoEntry: false })) fs.mkdirSync(folder);
+    if (!fs.lstatSync(folder).isDirectory()) fail(409, '图片目录无效。');
+  }
+  const file = path.join(folder, name);
+  try { fs.writeFileSync(file, bytes, { flag: 'wx' }); }
+  catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    if (!fs.lstatSync(file).isFile() || !fs.readFileSync(file).equals(bytes)) fail(409, '本地图片文件冲突。');
+  }
+  return { url: images + 'posts/pasted/' + name };
+}
+
+function serveImage(response, pathname, projectRoot) {
+  const root = fs.realpathSync(path.join(projectRoot, 'public', images));
   const file = path.resolve(root, decodeURIComponent(pathname.slice(images.length)));
   const type = imageTypes[path.extname(file).toLowerCase()];
   if (!Object.hasOwn(imageTypes, path.extname(file).toLowerCase()) || !fs.existsSync(file)) fail(404, '找不到图片。');
@@ -70,8 +110,16 @@ function serveImage(response, pathname) {
 export async function startEditor({ port = 4318, root = project, postsDirectory = path.join(root, POSTS_DIRECTORY), pagesDirectory = path.join(root, PAGES_DIRECTORY), trashDirectory } = {}) {
   const store = createPostStore(postsDirectory, trashDirectory);
   const pages = createPageStore(pagesDirectory);
-  const markdown = config.markdown;
-  const renderer = await markdown.processor.createRenderer(markdown);
+  // Keep the desktop readiness handshake independent of Astro and its plugins.
+  let rendererPromise;
+  function getRenderer() {
+    return rendererPromise ??= import('../../astro.config.mjs')
+      .then(({ default: { markdown } }) => markdown.processor.createRenderer(markdown))
+      .catch(error => {
+        rendererPromise = undefined;
+        throw error;
+      });
+  }
   let publishing = false;
   const server = http.createServer(async (request, response) => {
     const host = '127.0.0.1:' + server.address().port;
@@ -93,10 +141,13 @@ export async function startEditor({ port = 4318, root = project, postsDirectory 
           catch { fail(502, '暂时无法读取 GitHub 部署状态。'); }
         }
         if (Object.hasOwn(files, url.pathname)) return serveFile(response, ...files[url.pathname]);
-        if (url.pathname.startsWith(images)) return serveImage(response, url.pathname);
+        if (url.pathname.startsWith(images)) return serveImage(response, url.pathname, root);
         if (/^\/fonts\/KaTeX_[\w-]+\.woff2?$/.test(url.pathname)) {
           return serveFile(response, path.join(katex, url.pathname), url.pathname.endsWith('2') ? 'font/woff2' : 'font/woff');
         }
+      }
+      if (request.method === 'POST' && url.pathname === '/api/image') {
+        return send(response, 200, await saveImage(request, origin, root));
       }
       if (request.method === 'POST' && ['/api/post', '/api/page', '/api/preview', '/api/trash', '/api/restore', '/api/publish'].includes(url.pathname)) {
         const payload = await readJson(request, origin);
@@ -107,7 +158,10 @@ export async function startEditor({ port = 4318, root = project, postsDirectory 
         if (url.pathname === '/api/publish') {
           if (publishing) fail(409, '正在发布另一份内容，请稍后再试。');
           publishing = true;
-          try { return send(response, 200, await publishEntry(root, payload, renderer)); }
+          try {
+            const [{ publishEntry }, renderer] = await Promise.all([import('./publish.js'), getRenderer()]);
+            return send(response, 200, await publishEntry(root, payload, renderer));
+          }
           catch (error) {
             if (error.status) throw error;
             console.error('Writing desk publishing failed.', error.message);
@@ -115,6 +169,7 @@ export async function startEditor({ port = 4318, root = project, postsDirectory 
           } finally { publishing = false; }
         }
         if (typeof payload.body !== 'string') fail(400, '正文格式无效。');
+        const renderer = await getRenderer();
         const result = await renderer.render(payload.body, {
           frontmatter: { permalink: payload.permalink, previous_permalinks: payload.previousPermalinks },
         });

@@ -55,7 +55,8 @@ function createViewer(gallery, imageSelector) {
       appendTo: 'root',
       onInit(element) {
         viewer.on('change', () => {
-          const alt = viewer.currSlide.data.element?.getAttribute('alt');
+          const image = viewer.currSlide.data.element;
+          const alt = image?.closest('figure')?.querySelector('figcaption')?.textContent || image?.getAttribute('alt');
           element.replaceChildren();
           if (!alt) return;
           const caption = document.createElement('div');
@@ -71,10 +72,9 @@ function createViewer(gallery, imageSelector) {
 }
 
 export function mountImageLightbox() {
-  const gallery = document.querySelector('#post-content');
-  const imageSelector = 'img:not(.emoji, .no-zoom)';
-  const images = Array.from(gallery?.querySelectorAll(imageSelector) ?? []);
-  if (!images.length) return;
+  const gallery = document.querySelector('#post-content') || document.querySelector('.prose:has(.pdf-figure)');
+  if (!gallery) return;
+  const imageSelector = gallery.id === 'post-content' ? 'img:not(.emoji, .no-zoom)' : '.pdf-figure img';
 
   let viewerPromise;
   let request = 0;
@@ -83,9 +83,9 @@ export function mountImageLightbox() {
       || window.pswp || !(event.target instanceof Element)) return;
 
     const original = event.target.closest('.post-image-original');
-    const image = original ? original.previousElementSibling : event.target.closest(imageSelector);
-    const index = images.indexOf(image);
-    if (index < 0) return;
+    const image = original ? original.previousElementSibling
+      : event.target.closest(imageSelector) || event.target.closest('button.pdf-figure')?.querySelector('img');
+    if (!image?.matches(imageSelector)) return;
 
     event.preventDefault();
     const current = ++request;
@@ -98,7 +98,9 @@ export function mountImageLightbox() {
           throw error;
         });
       const lightbox = await viewerPromise;
-      if (current === request) lightbox.loadAndOpen(index, { gallery }, pointer);
+      // PDF pages join the gallery asynchronously, including while the viewer loads.
+      const index = Array.from(gallery.querySelectorAll(imageSelector)).indexOf(image);
+      if (current === request && index >= 0) lightbox.loadAndOpen(index, { gallery }, pointer);
     } catch {
       if (current !== request) return;
       const fallback = event.target.closest('a[href]')?.href || image.getAttribute('data-pswp-src') || image.currentSrc || image.src;

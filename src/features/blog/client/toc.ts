@@ -4,8 +4,6 @@ export function mountTableOfContents() {
   if (!details || !nav) return;
 
   const wide = window.matchMedia('(min-width: 76rem)');
-  const narrow = window.matchMedia('(max-width: 47.99rem)');
-  if (wide.matches) details.open = true;
 
   const sections = Array.from(nav.querySelectorAll('a'), link => ({
     link,
@@ -49,10 +47,6 @@ export function mountTableOfContents() {
     requestAnimationFrame(updateCurrentSection);
   }
 
-  wide.addEventListener('change', ({ matches }) => {
-    details.open = matches || nav.contains(document.activeElement);
-    scheduleUpdate();
-  });
   details.addEventListener('toggle', () => {
     revealCurrent();
     scheduleUpdate();
@@ -62,13 +56,17 @@ export function mountTableOfContents() {
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest('a[href^="#"]')) details.open = false;
   });
-  document.addEventListener('pointerdown', event => {
-    if (narrow.matches && details.open && event.target instanceof Node && !details.contains(event.target)) {
+  const closeOutside = (event: Event) => {
+    if (details.open && event.target instanceof Node && !details.contains(event.target)) {
       details.open = false;
     }
+  };
+  document.addEventListener('pointerdown', closeOutside);
+  document.addEventListener('focusin', event => {
+    if (!wide.matches) closeOutside(event);
   });
-  details.addEventListener('keydown', event => {
-    if (narrow.matches && details.open && event.key === 'Escape') {
+  document.addEventListener('keydown', event => {
+    if (details.open && event.key === 'Escape') {
       details.open = false;
       details.querySelector('summary')?.focus();
     }

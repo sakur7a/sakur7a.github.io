@@ -42,13 +42,35 @@ function formatCallout(node) {
     title.push(child);
   }
   if (title.every(child => child.type === 'text' && !child.value.trim())) {
-    title.splice(0, title.length, { type: 'text', value: type[0].toUpperCase() + type.slice(1) });
+    title.splice(0, title.length, { type: 'text', value: type === 'discussion' ? '讨论' : type[0].toUpperCase() + type.slice(1) });
   }
 
   node.tagName = 'div';
   node.properties = { className: ['callout', `callout-${type}`], role: 'note' };
   if (!paragraph.children.length) node.children.splice(node.children.indexOf(paragraph), 1);
   node.children.unshift({ type: 'element', tagName: 'p', properties: { className: ['callout-title'] }, children: title });
+}
+
+const localPdf = /^\/Blog\/assets\/images\/[^?#]+\.pdf(?:#page=[1-9]\d*)?$/i;
+
+// Only an explicit caption next to a standalone figure consumes a paragraph.
+function takeCaption(siblings, index) {
+  const paragraph = siblings[index];
+  const media = paragraph.children[0];
+  if (media?.tagName !== 'img' && !(media?.tagName === 'a' && localPdf.test(media.properties.href))) return;
+  if (media.properties.className?.includes('post-cover')) return;
+  let next = index + 1;
+  while (siblings[next]?.type === 'text' && !siblings[next].value.trim()) next++;
+  const inline = paragraph.children.length > 1;
+  if (!inline && siblings[next]?.tagName !== 'p') return;
+  const parts = inline ? paragraph.children.slice(1) : siblings[next].children;
+  if (parts[0]?.type !== 'text' || (inline && !parts[0].value.startsWith('\n'))) return;
+  const marker = /^\s*图注[：:]\s*/.exec(parts[0].value);
+  if (!marker || !parts.map(textOf).join('').slice(marker[0].length).trim()) return;
+  parts[0].value = parts[0].value.slice(marker[0].length);
+  if (inline) paragraph.children.length = 1;
+  else siblings.splice(index + 1, next - index);
+  return parts;
 }
 
 export function rehypeCompatibility() {
@@ -71,10 +93,25 @@ export function rehypeCompatibility() {
     const headings = routes.map(route => typeof route === 'string' && legacy[legacyPostPermalink(route)]).find(Boolean) || [];
     const used = new Set();
     const images = [];
+    let figureNumber = 0;
     function walk(parent) {
       for (let index = 0; index < (parent.children || []).length; index++) {
         const node = parent.children[index];
         if (node.type !== 'element') continue;
+        const source = node.tagName === 'img' ? node.properties.src : node.tagName === 'a' ? node.properties.href : null;
+        const caption = node.tagName === 'p' && takeCaption(parent.children, index);
+        if (caption) {
+          const number = { type: 'element', tagName: 'strong', properties: {}, children: [{ type: 'text', value: '图 ' + ++figureNumber }] };
+          const label = { type: 'element', tagName: 'figcaption', properties: {}, children: [number, { type: 'text', value: ' ' }, ...caption] };
+          parent.children[index] = { type: 'element', tagName: 'figure', properties: { className: ['post-figure'] }, children: [node, label] };
+        }
+        if (typeof source === 'string' && localPdf.test(source)
+            && parent.tagName === 'p' && parent.children.length === 1) {
+          const label = node.properties.alt || textOf(node) || '查看 PDF 原件';
+          node.tagName = 'a';
+          node.properties = { href: source, className: ['pdf-figure'], target: '_blank', rel: ['noopener'] };
+          node.children = [{ type: 'text', value: label }];
+        }
         if (node.tagName === 'img') images.push({ image: node, paragraph: parent.tagName === 'p' ? parent : undefined });
         if (node.tagName === 'blockquote') formatCallout(node);
         if (/^h[1-6]$/.test(node.tagName)) {

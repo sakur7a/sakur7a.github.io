@@ -7,3 +7,5 @@ PhotoSwipe retains the notices included in its vendored files. npm dependencies 
 The blog uses [Inter](https://github.com/rsms/inter) and [Noto Serif SC](https://github.com/notofonts/noto-cjk), both under the SIL Open Font License 1.1. Their license texts ship with the site under [public/Blog/assets/fonts](public/Blog/assets/fonts).
 
 The blog builds equations with [KaTeX](https://katex.org/). Its license ships with the equation fonts.
+
+PDF previews use [Mozilla PDF.js](https://github.com/mozilla/pdf.js) under the [Apache License 2.0](public/Blog/pdfjs/LICENSE.txt).

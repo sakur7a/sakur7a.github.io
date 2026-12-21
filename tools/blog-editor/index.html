@@ -45,7 +45,10 @@
       </aside>
       <main class="document">
         <header class="document-header">
-          <label class="title-label" id="title-label" for="title">文章标题</label>
+          <div class="title-row">
+            <label class="title-label" id="title-label" for="title">文章标题</label>
+            <button type="button" id="delete-post" class="danger" hidden>丢弃草稿</button>
+          </div>
           <input id="title" class="title" type="text" placeholder="给文章起个标题" required maxlength="160" autocomplete="off">
           <details id="settings">
             <summary><span id="settings-label">文章设置</span> <span id="path"></span></summary>
@@ -61,7 +64,6 @@
             </div>
             <div class="settings-actions" id="settings-actions" hidden>
               <span>更改网址后，旧链接将自动跳转。</span>
-              <button type="button" id="delete-post" class="danger">删除文章</button>
             </div>
           </details>
         </header>
@@ -72,14 +74,18 @@
               <button type="button" data-view="preview" aria-pressed="false">预览</button>
             </div>
             <div class="format-buttons" aria-label="插入 Markdown">
+              <button type="button" id="insert-image" title="选择图片或 PDF，也可在正文按 Ctrl+V 粘贴文件">图片 / PDF</button>
+              <input id="image-files" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,application/pdf,.pdf" multiple hidden>
+              <button type="button" id="insert-caption" title="给光标所在或上方的图片、PDF 添加图注">图注</button>
               <button type="button" data-template="heading" title="插入小标题">标题</button>
+              <button type="button" data-template="discussion" title="插入讨论，或将选中文字转成讨论">讨论</button>
               <button type="button" data-template="callout" title="插入提示框">提示框</button>
               <button type="button" data-template="math" title="插入块公式">公式</button>
             </div>
             <span class="preview-label">预览</span>
           </div>
           <label class="visually-hidden" for="body">Markdown 正文</label>
-          <textarea id="body" placeholder="从这里开始写正文…" required spellcheck="false"></textarea>
+          <textarea id="body" placeholder="从这里开始写正文，也可以按 Ctrl+V 粘贴图片或 PDF 文件…" required spellcheck="false"></textarea>
           <iframe id="preview" title="文章预览" sandbox></iframe>
         </div>
       </main>

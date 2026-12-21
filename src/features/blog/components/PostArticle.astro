@@ -20,13 +20,16 @@ const outline = headings.filter(heading => heading.depth <= 4 && heading.slug);
     <PostMeta date={post.date} categories={post.categories} />
   </header>
   {outline.length > 0 && (
-    <aside class="post-toc" aria-labelledby="post-toc-title">
+    <aside class="post-toc" aria-label="文章目录">
       <details>
-        <summary id="post-toc-title">
-          <span class="post-toc-title">文章目录</span>
-          <span class="post-toc-short-title">目录</span>
+        <summary aria-label="文章目录" title="文章目录">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path class="toc-menu" d="M2 5h20M2 12h20M2 19h20" />
+            <path class="toc-close" d="M5 5l14 14M19 5L5 19" />
+          </svg>
         </summary>
-        <nav aria-label="文章目录">
+        <nav aria-labelledby="post-toc-title">
+          <div id="post-toc-title">文章目录</div>
           <TocList headings={outline} />
         </nav>
       </details>
@@ -39,6 +42,8 @@ const outline = headings.filter(heading => heading.depth <= 4 && heading.slug);
 <script>
   import { mountCodeCopy } from '../client/code-copy.js';
   import { mountImageLightbox } from '../client/lightbox.js';
+  import { mountPdfFigures } from '../client/pdf-figures.js';
+  mountPdfFigures();
   import { mountTableOfContents } from '../client/toc';
   mountCodeCopy();
   mountImageLightbox();

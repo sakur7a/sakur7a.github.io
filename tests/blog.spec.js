@@ -303,22 +303,24 @@ test("post toc highlights the section currently being read", async ({ page, isMo
   const toc = page.locator(".post-toc");
   const links = toc.getByRole("navigation", { name: "文章目录" });
 
+  const summary = toc.locator("summary");
+  await expect(links).toBeHidden();
+  await expect(toc).toHaveCSS("position", "fixed");
+  await expect(summary).toHaveAccessibleName("文章目录");
+  await summary.click();
+  await expect(links).toBeVisible();
+  await summary.press("Escape");
+  await expect(links).toBeHidden();
+  await summary.click();
   if (isMobile) {
-    await expect(links).toBeHidden();
-    await expect(toc).toHaveCSS("position", "fixed");
-    const summary = toc.locator("summary");
-    await expect(summary.getByText("目录", { exact: true })).toBeVisible();
-    await summary.click();
-    await expect(links).toBeVisible();
-    await summary.press("Escape");
-    await expect(links).toBeHidden();
-    await summary.click();
     await toc.getByRole("link", { name: "2. tmin", exact: true }).click();
     await expect(page.getByRole("heading", { name: "2. tmin", exact: true })).toBeInViewport();
     await expect(links).toBeHidden();
     return;
   }
 
+  await expect(links).toBeVisible();
+  await toc.getByRole("link", { name: "2. tmin", exact: true }).click();
   await expect(links).toBeVisible();
   const section = page.getByRole("heading", { name: "3. isTmax", exact: true });
   await section.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 80));
@@ -363,8 +365,11 @@ test("post toc sits to the left of the article body on wide screens", async ({ p
     await page.goto(DATA_LAB_POST);
 
     const toc = page.locator(".post-toc");
-    await expect(toc.getByRole("navigation", { name: "文章目录" })).toBeVisible();
-    const tocBox = await toc.boundingBox();
+    const before = await page.locator("#post-content").boundingBox();
+    await toc.locator("summary").click();
+    const tocBox = await toc.locator("nav").boundingBox();
+    expect(tocBox.x).toBeLessThanOrEqual(32);
+    expect(await page.locator("#post-content").boundingBox()).toEqual(before);
     const contentBox = await page.locator("#post-content").boundingBox();
     expect(tocBox).not.toBeNull();
     expect(contentBox).not.toBeNull();
@@ -378,6 +383,7 @@ test("desktop toc brings the final section into view at the end of the article",
   test.skip(isMobile, "desktop scrollable sidebar only");
   await page.setViewportSize({ width: 1440, height: 420 });
   await page.goto("2026-07-15/decomposition/");
+  await page.locator(".post-toc summary").click();
   const nav = page.locator(".post-toc nav");
   const last = nav.getByRole("link").last();
   await expect(nav).toBeVisible();

@@ -16,6 +16,21 @@ internal sealed class WritingDesk : Form
 {
     private readonly WebView2 browser = new WebView2 { Dock = DockStyle.Fill };
     private readonly StringBuilder backendErrors = new StringBuilder();
+    private readonly Stopwatch startup = Stopwatch.StartNew();
+    private static readonly string LogDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SakuraBlogEditor");
+
+    private void LogStage(string stage)
+    {
+        try
+        {
+            Directory.CreateDirectory(LogDirectory);
+            File.AppendAllText(Path.Combine(LogDirectory, "startup.log"),
+                DateTime.Now.ToString("s") + " +" + startup.ElapsedMilliseconds + "ms " + stage + Environment.NewLine);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
     private Process backend;
     private bool checkingClose;
     private bool allowClose;
@@ -44,8 +59,12 @@ internal sealed class WritingDesk : Form
         base.OnShown(e);
         try
         {
+            LogStage("launch");
+            Text = "Sakura 写作台 · 正在启动本地服务";
             Uri origin = await StartBackend();
             if (IsDisposed) return;
+            LogStage("backend ready");
+            Text = "Sakura 写作台 · 正在加载编辑器";
             string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "SakuraBlogEditor", "WebView2");
             var environment = await CoreWebView2Environment.CreateAsync(null, profile);
@@ -65,11 +84,17 @@ internal sealed class WritingDesk : Form
             };
             web.NewWindowRequested += (sender, args) => { args.Handled = true; };
             web.DownloadStarting += (sender, args) => { args.Cancel = true; };
+            web.NavigationCompleted += (sender, args) =>
+            {
+                Text = "Sakura 写作台";
+                LogStage(args.IsSuccess ? "editor loaded" : "navigation failed: " + args.WebErrorStatus);
+            };
             web.Navigate(origin.AbsoluteUri);
         }
         catch (Exception error)
         {
             if (IsDisposed) return;
+            LogStage("failed: " + error.GetType().Name);
             MessageBox.Show(this, error.Message, "无法启动 Sakura 写作台", MessageBoxButtons.OK, MessageBoxIcon.Error);
             allowClose = true;
             Close();
@@ -110,10 +135,12 @@ internal sealed class WritingDesk : Form
             }
         };
         backend.Start();
+        LogStage("node started");
         backend.BeginErrorReadLine();
         var ready = backend.StandardOutput.ReadLineAsync();
-        if (await Task.WhenAny(ready, Task.Delay(15000)) != ready)
-            throw new InvalidOperationException("本地写作服务启动超时。");
+        if (await Task.WhenAny(ready, Task.Delay(45000)) != ready)
+            throw new TimeoutException("本地写作服务在 45 秒内没有返回地址。启动日志位于 " +
+                Path.Combine(LogDirectory, "startup.log"));
         string address = await ready;
         Uri origin;
         if (Uri.TryCreate(address, UriKind.Absolute, out origin) && IsEditorUrl(address, origin)) return origin;
